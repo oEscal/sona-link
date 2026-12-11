@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Sony Device Center</string>
+    <string name="noise_tile">Noise control</string>
+    <string name="listening_tile">Listening mode</string>
+</resources>
