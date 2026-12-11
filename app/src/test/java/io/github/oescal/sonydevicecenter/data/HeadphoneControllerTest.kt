@@ -16,7 +16,7 @@ class HeadphoneControllerTest {
         assertEquals(Access.PERMISSION, controller.state.value.access)
         assertEquals(0, access.opens)
         assertNotNull(controller.state.value.selected)
-        assertFalse(controller.cycle(false))
+        assertFalse(controller.toggle(HeadphoneToggle.NOISE_CANCELLING))
         assertEquals(0, access.opens)
         assertEquals(Connection.DISCONNECTED, controller.state.value.connection)
     }
@@ -44,7 +44,7 @@ class HeadphoneControllerTest {
         val controller = HeadphoneController(access, MemoryStore(), backgroundScope)
         val first = async { controller.connect() }
         runCurrent()
-        assertFalse(controller.cycle(true))
+        assertFalse(controller.toggle(HeadphoneToggle.CINEMA))
         assertEquals(1, access.opens)
         assertEquals("Connecting", controller.state.value.pending)
         first.await()
@@ -75,7 +75,7 @@ class HeadphoneControllerTest {
         val store = MemoryStore().apply { value = SavedSettings() }
         val access = FakeAccess(Access.READY)
         val controller = HeadphoneController(access, store, backgroundScope)
-        assertFalse(controller.cycle(false))
+        assertFalse(controller.toggle(HeadphoneToggle.NOISE_CANCELLING))
         assertEquals(0, access.opens)
         assertTrue(controller.state.value.error!!.contains("Select"))
     }
@@ -93,7 +93,7 @@ class HeadphoneControllerTest {
         controller.onVisible()
         assertEquals(Connection.CONNECTED, controller.state.value.connection)
         assertEquals(82, controller.state.value.headphone.battery?.main)
-        assertFalse(controller.cycle(true)) // Unsupported features never issue a SET.
+        assertFalse(controller.toggle(HeadphoneToggle.CINEMA)) // Unsupported features never issue a SET.
         assertEquals(1, wires.size)
         assertEquals(Connection.CONNECTED, controller.state.value.connection)
         wires[0].notifyNoiseOff()
@@ -108,6 +108,55 @@ class HeadphoneControllerTest {
         assertTrue(wires.flatMap { it.payloads }.all { (it[0].toInt() and 255) in listOf(0, 4, 6, 0x22) })
         controller.onHidden()
     }
+    @Test fun noiseTogglesEnableOneModeAndDisableToOffPreservingAmbientLevel() = runTest {
+        val wire = BatteryOnlyWire(modes = true)
+        val controller = modeController(wire, backgroundScope)
+        controller.onVisible()
+        assertTrue(controller.toggle(HeadphoneToggle.NOISE_CANCELLING))
+        assertEquals(NoiseMode.ANC, controller.state.value.headphone.noise?.mode)
+        assertTrue(controller.toggle(HeadphoneToggle.AMBIENT))
+        assertEquals(NoiseMode.AMBIENT, controller.state.value.headphone.noise?.mode)
+        assertEquals(17, controller.state.value.headphone.noise?.level)
+        assertTrue(controller.toggle(HeadphoneToggle.AMBIENT))
+        assertEquals(NoiseMode.OFF, controller.state.value.headphone.noise?.mode)
+        assertTrue(controller.toggle(HeadphoneToggle.NOISE_CANCELLING))
+        assertTrue(controller.toggle(HeadphoneToggle.NOISE_CANCELLING))
+        assertEquals(NoiseMode.OFF, controller.state.value.headphone.noise?.mode)
+        controller.onHidden()
+    }
+    @Test fun listeningTogglesDisableTheOtherEffectAndReturnToStandard() = runTest {
+        val controller = modeController(BatteryOnlyWire(modes = true), backgroundScope)
+        controller.onVisible()
+        assertTrue(controller.toggle(HeadphoneToggle.BACKGROUND_MUSIC))
+        assertEquals(ListeningMode.BACKGROUND, controller.state.value.headphone.listeningMode)
+        assertEquals(Room.CAFE, controller.state.value.headphone.room)
+        assertTrue(controller.toggle(HeadphoneToggle.CINEMA))
+        assertEquals(false, controller.state.value.headphone.bgm)
+        assertEquals(true, controller.state.value.headphone.cinema)
+        assertTrue(controller.toggle(HeadphoneToggle.CINEMA))
+        assertEquals(ListeningMode.STANDARD, controller.state.value.headphone.listeningMode)
+        assertTrue(controller.toggle(HeadphoneToggle.BACKGROUND_MUSIC))
+        assertEquals(Room.CAFE, controller.state.value.headphone.room)
+        assertTrue(controller.toggle(HeadphoneToggle.BACKGROUND_MUSIC))
+        assertEquals(ListeningMode.STANDARD, controller.state.value.headphone.listeningMode)
+        controller.onHidden()
+    }
+    @Test fun coldTileReadsCurrentModeRatherThanTrustingItsSavedValue() = runTest {
+        val store = MemoryStore() // Cached Ambient, actual ANC.
+        val wire = BatteryOnlyWire(modes = true).apply { noiseMode = NoiseMode.ANC }
+        val controller = modeController(wire, backgroundScope, store)
+        assertTrue(controller.toggle(HeadphoneToggle.NOISE_CANCELLING))
+        assertEquals("Off", controller.state.value.savedNoise)
+        assertEquals(Connection.DISCONNECTED, controller.state.value.connection)
+        assertEquals(1, wire.payloads.count { it[0].toInt() and 255 == 0x68 })
+        assertTrue(wire.closed)
+    }
+    private fun modeController(wire: BatteryOnlyWire, scope: CoroutineScope, store: MemoryStore = MemoryStore()) =
+        HeadphoneController(object : DeviceAccess {
+            override fun access() = Access.READY
+            override suspend fun paired() = listOf(headphones)
+            override suspend fun open(device: PairedHeadphone) = Profile.named("WH-1000XM6")!! to wire
+        }, store, scope)
 }
 private val headphones = PairedHeadphone("11:22:33:44:55:66", "WH-1000XM6")
 private class FakeAccess(var available: Access) : DeviceAccess {
@@ -132,10 +181,14 @@ private class MemoryStore : SettingsStore {
             listening = state.listeningMode?.label ?: value.listening)
     }
 }
-private class BatteryOnlyWire : ByteTransport {
+private class BatteryOnlyWire(private val modes: Boolean = false) : ByteTransport {
     private val incoming = Channel<ByteArray>(Channel.UNLIMITED)
     val payloads = mutableListOf<ByteArray>()
     var closed = false
+    var noiseMode = NoiseMode.OFF
+    private var bgm = false
+    private var cinema = false
+    private var room = 2
     suspend fun notifyNoiseOff() {
         incoming.send(Framing.encode(Frame(12, 1, byteArrayOf(0x69, 0x19, 1, 0, 0, 0, 0, 0, 0))))
     }
@@ -147,11 +200,22 @@ private class BatteryOnlyWire : ByteTransport {
         payloads += p
         fun b(vararg values: Int) = values.map(Int::toByte).toByteArray()
         incoming.send(Framing.encode(Frame(1, 1 - frame.sequence, byteArrayOf())))
+        if (p[0].toInt() and 255 == 0x68) {
+            noiseMode = if (p[3].toInt() == 0) NoiseMode.OFF else if (p[4].toInt() == 1) NoiseMode.AMBIENT else NoiseMode.ANC
+            return
+        }
+        if (p[0].toInt() and 255 == 0xe8) {
+            if (p[1].toInt() == 9) { bgm = p[2].toInt() == 0; room = p[3].toInt() }
+            else cinema = p[2].toInt() == 0
+            return
+        }
         val result = when (p[0].toInt() and 255) {
             0 -> b(1, 0, 0, 0, 2, 0, 0, 1)
-            6 -> b(7, 0, 1, 0x20, 0)
+            6 -> if (modes) b(7, 0, 4, 0x20, 0, 0x6d, 0, 0xeb, 0, 0xe5, 0) else b(7, 0, 1, 0x20, 0)
             4 -> if (p[1].toInt() == 1) b(5, 1, 10) + "WH-1000XM6".toByteArray() else b(5, 2, 5) + "3.1.5".toByteArray()
             0x22 -> b(0x23, 0, 82, 0)
+            0x66 -> b(0x67, 0x19, 1, if (noiseMode == NoiseMode.OFF) 0 else 1, if (noiseMode == NoiseMode.AMBIENT) 1 else 0, 0, 17, 0, 0)
+            0xe6 -> if (p[1].toInt() == 9) b(0xe7, 9, if (bgm) 0 else 1, room) else b(0xe7, 4, if (cinema) 0 else 1)
             else -> error("Unexpected feature request")
         }
         incoming.send(Framing.encode(Frame(12, frame.sequence, result)))

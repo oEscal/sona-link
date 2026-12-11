@@ -38,7 +38,11 @@ data class Profile(val model: String, val generation: Generation, val tenBand: B
 enum class NoiseMode(val label: String) { ANC("Noise cancelling"), AMBIENT("Ambient"), OFF("Off") }
 enum class ListeningMode(val label: String) { STANDARD("Standard"), BACKGROUND("Background music"), CINEMA("Cinema") }
 enum class Room(val label: String) { MY_ROOM("My Room"), LIVING_ROOM("Living Room"), CAFE("Café") }
-enum class Feature { BATTERY, NOISE, EQ, DSEE, SPEAK, ADAPTIVE, AUTO_OFF, BGM, CINEMA }
+enum class Feature { BATTERY, NOISE, EQ, DSEE, SPEAK, ADAPTIVE, AUTO_OFF, BGM, CINEMA, DEVICES }
+data class ConnectedHost(val address: String, val name: String, val slot: Int,
+                         val deviceClass: Int = 0xffffff, val playback: Boolean = false) {
+    val connected: Boolean get() = slot > 0
+}
 enum class AutoPowerOff(val label: String, val first: Int, val second: Int) {
     NEVER("Never", 0x11, 0), FIVE_MIN("5 minutes", 0, 0), FIFTEEN_MIN("15 minutes", 4, 4), THIRTY_MIN("30 minutes", 1, 1),
     ONE_HOUR("1 hour", 2, 2), THREE_HOURS("3 hours", 3, 3), WHEN_REMOVED("When taken off", 0x10, 0)
@@ -60,6 +64,7 @@ data class HeadphoneState(
     val speak: Boolean? = null, val adaptive: Boolean? = null, val autoOff: AutoPowerOff? = null,
     val autoOffOptions: List<AutoPowerOff> = emptyList(),
     val bgm: Boolean? = null, val cinema: Boolean? = null, val room: Room = Room.LIVING_ROOM,
+    val hosts: List<ConnectedHost>? = null,
     val unavailable: Map<Feature, String> = emptyMap()
 ) {
     val listeningMode: ListeningMode? get() = when {

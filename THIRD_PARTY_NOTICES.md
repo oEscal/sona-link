@@ -13,7 +13,14 @@ license. Protocol layouts and behavior were ported/reimplemented from:
 Protocol facts were additionally cross-checked against
 [mehrshaad/nullpoint](https://github.com/mehrshaad/nullpoint/tree/a8411be30560cc86e215e39c89494c668d26fab2),
 Apache-2.0, especially its audio/NC/EQ documentation and XM6 firmware 3.1.5 notes.
-No JavaScript or native client from these projects is bundled at runtime.
+The V2 Table 2 device-management wire codec and confirmation behavior were also
+reimplemented in Kotlin using Nullpoint's `payloads/peripheral.ts`, protocol
+documentation and packet tests at the revision above. The implementation uses
+the headphone's connection slots and playback-right slot, not a local Bluetooth
+device list. Nullpoint copyright: (c) 2026 the Nullpoint contributors. Its
+Apache-2.0 license and upstream notices are retained in `docs/licenses/` and the
+APK's license assets. No JavaScript or native client from these projects is
+bundled at runtime.
 
 ## MIT notice retained from Sony Device Center / SonyHub
 

@@ -7,9 +7,10 @@ the implementation in this working tree, not a published release.
 
 | Check | Result |
 | --- | --- |
-| Kotlin protocol tests | 23 passed |
-| Controller tests | 8 passed |
-| Native Robolectric UI tests, Android API 35 | 6 passed |
+| Kotlin protocol tests | 33 passed |
+| Controller tests | 11 passed |
+| Tile state tests | 4 passed |
+| Native Robolectric UI tests, Android API 35 | 9 passed |
 | Release tooling tests | 9 passed |
 | Android lint, debug and release | No issues found |
 | Debug application APK | Built successfully |
@@ -17,7 +18,7 @@ the implementation in this working tree, not a published release.
 | Instrumentation test APK | Compiled successfully |
 | APK signature | Verified, APK Signature Scheme v2, debug signer |
 | APK manifest | Minimum API 31, target API 37 |
-| Bundled notices | GPL license and upstream notices included as assets |
+| Bundled notices | GPL license, upstream notices and Nullpoint license/notice included as assets |
 | Source whitespace | `git diff --check` passed |
 | Release signing and export | Passed end to end using a disposable test key |
 
@@ -26,10 +27,18 @@ listening-mode ordering/readback, alternate BGM/EQ subtypes, wind preservation,
 rejected writes, notification handling and advertised auto-power-off options.
 Controller tests cover access denial/revocation, Bluetooth off, unavailable or
 unpaired devices, shared app/tile ownership, cache updates and reconnects without
-replaying edits.
+replaying edits. The four tiles toggle ANC/Ambient off to Off and listening
+effects off to Standard, preserve the ambient level/room, and keep each pair
+mutually exclusive. Cold actions read actual modes before choosing the target.
+
+Table 2 fixtures cover handshake gating, literal peripheral commands, classic
+list fallback, both multipoint slots, the playback-right slot, connection and
+playback selection, delayed/in-progress changes, rejected/unconfirmed writes,
+notifications, truncated lists and reply matching by table/address/action.
 
 The UI tests render sample state in light/dark themes, phone/expanded layouts,
-large text, pending controls and EQ editing/locking. Screenshots in
+large text, pending controls, EQ editing/locking, the dark-theme Disconnect button,
+connected-host controls and all four tile-add actions. Screenshots in
 `app/build/ui-previews/` were visually inspected. These are native test renders,
 not screenshots from connected headphones.
 
@@ -56,7 +65,7 @@ temporary-key cleanup and paths containing spaces. CI now runs `./build.sh`.
 Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 SHA-256:
-`72956f5ebfc8e365fc7d4f3390da32f78655efafd4986942e2560bfb9489dd20`
+`31d3388981c6a277f10e775319ce8fcb0f9b058d97ee791157010bbe67f5d870`
 
 ## Not yet verified
 

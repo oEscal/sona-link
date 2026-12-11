@@ -31,7 +31,7 @@ data class AppState(
     val error: String? = null, val savedNoise: String? = null, val savedListening: String? = null
 )
 
-/** Platform-independent owner of the single session, shared by activities and both tiles. */
+/** Platform-independent owner of the single session, shared by activities and all tiles. */
 class HeadphoneController(private val devices: DeviceAccess, private val store: SettingsStore,
                           private val scope: CoroutineScope) {
     private val _state = MutableStateFlow(AppState())
@@ -195,21 +195,21 @@ class HeadphoneController(private val devices: DeviceAccess, private val store: 
     suspend fun speak(value: Boolean) = change("Updating Speak-to-Chat") { setSpeak(value) }
     suspend fun adaptive(value: Boolean) = change("Updating Adaptive Volume") { setAdaptive(value) }
     suspend fun autoOff(value: AutoPowerOff) = change("Updating auto power off") { setAutoOff(value) }
-    suspend fun cycle(listening: Boolean): Boolean = perform(if (listening) "Updating listening mode" else "Updating noise control") {
+    suspend fun hostConnection(address: String, connected: Boolean) = change("Updating connected devices") { setHostConnected(address, connected) }
+    suspend fun playbackHost(address: String) = change("Switching playback device") { setPlaybackHost(address) }
+    suspend fun toggle(toggle: HeadphoneToggle): Boolean = perform("Updating ${toggle.label.lowercase()}") {
         ensureConnected()
         val current = protocol!!
         current.refreshModes()
         val snapshot = current.state.value
-        if (listening) {
+        if (toggle.listening != null) {
             require(snapshot.listeningAvailable) { "Listening mode could not be refreshed. Open the app to retry." }
-            val choices = snapshot.listeningModes
-            check(choices.size > 1) { "Listening mode is not supported by these headphones." }
-            current.setListening(choices[(choices.indexOf(snapshot.listeningMode) + 1) % choices.size])
+            check(toggle.listening in snapshot.listeningModes) { "${toggle.label} is not supported by these headphones." }
+            current.setListening(if (toggle.active(snapshot)) ListeningMode.STANDARD else toggle.listening)
         } else {
             require(Feature.NOISE !in snapshot.unavailable) { "Noise control could not be refreshed. Open the app to retry." }
-            val mode = snapshot.noise?.mode ?: error("Noise control is not supported by these headphones.")
-            val choices = NoiseMode.entries
-            current.setNoise(choices[(choices.indexOf(mode) + 1) % choices.size])
+            check(snapshot.noise != null) { "Noise control is not supported by these headphones." }
+            current.setNoise(if (toggle.active(snapshot)) NoiseMode.OFF else requireNotNull(toggle.noise))
         }
     }
 }

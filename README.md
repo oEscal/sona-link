@@ -15,9 +15,16 @@ Android **12 or newer** is required. No account or network connection is needed.
 - DSEE Extreme Auto/Off, Speak-to-Chat, Adaptive Volume and advertised auto-power-off
   options, where the headphones confirm support. Adaptive Volume is the desktop
   app's hardware toggle, not activity/location automation or Auto Ambient Sound.
-- Two Quick Settings tiles: noise control and listening mode. Tap to cycle modes;
-  long-press to open the app. A cold tile connects, reads, changes and confirms the
-  setting, then releases the control channel. `Saved · …` labels are cached values.
+- Four Quick Settings toggles: Noise cancelling, Ambient, Background music and
+  Cinema. Turning NC/Ambient off sets noise control to Off; turning either
+  listening effect off restores Standard. Enabling one turns its counterpart off.
+  A cold tile connects, reads, changes and confirms the setting, then releases the
+  control channel. `Saved · …` labels distinguish cached values. Long-press opens
+  the corresponding app controls. Previously added tiles become NC and Background.
+- Connected devices: read the headphone's own paired-host list, connect/disconnect
+  a phone or computer, and select a connected host for audio. Available only after
+  V2 Table 2 support and a valid device list are confirmed. Switching audio keeps
+  both hosts connected. Disconnecting the controlling phone closes its session.
 
 The app reads settings on connection and confirms writes through device readback.
 It does not reapply old settings on reconnect. A failed or rejected change reports
@@ -29,7 +36,7 @@ the headphone's actual state rather than treating an ACK as success.
 2. Install the debug APK, open Device Center and allow **Nearby devices**.
 3. Choose the paired headphones. Renamed headphones can be selected from the full
    paired-device list when Android has cached their Sony service UUID.
-4. Optionally add either tile using the buttons at the bottom of the main screen.
+4. Optionally add the four tiles using the buttons at the bottom of the main screen.
    On Android 12, add them using the Quick Settings panel's Edit action.
 
 The app keeps its control connection while visible. Tile actions use a temporary
@@ -74,8 +81,10 @@ GRADLE_USER_HOME=/tmp/sony-gradle ANDROID_USER_HOME=/tmp/sony-android \
 `sony-protocol` is a pure Kotlin/JVM module containing framing, session ownership,
 typed settings, model profiles and readback verification. `app` contains the
 Android RFCOMM transport, shared controller, per-device DataStore preferences,
-Compose UI and tile services. Both entry points share one operation gate/session.
-Bluetooth connection, reading and writing happen away from the UI thread.
+Compose UI and tile services. All entry points share one operation gate/session.
+Bluetooth connection, reading and writing happen away from the UI thread. Table 2
+device requests use their own frame type; replies match the table, subtype,
+address and action so an unrelated notification cannot confirm a write.
 
 | Models | Protocol reference | Intended coverage |
 | --- | --- | --- |

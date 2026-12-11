@@ -24,7 +24,9 @@ class SonySession(private val transport: ByteTransport, scope: CoroutineScope,
     private val _failure = MutableStateFlow<Throwable?>(null)
     val failure = _failure.asStateFlow()
     var onPayload: (ByteArray) -> Unit = {}
-    private data class Pending(val opcode: Int, val subtype: Int, val result: CompletableDeferred<ByteArray>)
+    var onFrame: (Frame) -> Unit = {}
+    private data class Pending(val type: Int, val opcode: Int, val subtype: Int,
+                               val matches: (ByteArray) -> Boolean, val result: CompletableDeferred<ByteArray>)
     private val reader = scope.launch {
         val decoder = FrameDecoder()
         try {
@@ -38,11 +40,12 @@ class SonySession(private val transport: ByteTransport, scope: CoroutineScope,
                     } else if (frame.type == Framing.DATA || frame.type == 14) {
                         // ACK first, even for notifications or unknown commands.
                         writeFrame(Frame(Framing.ACK, 1 - frame.sequence, byteArrayOf()))
-                        if (frame.type != Framing.DATA) continue
                         val payload = frame.payload
-                        runCatching { onPayload(payload) }
+                        if (frame.type == Framing.DATA) runCatching { onPayload(payload) }
+                        runCatching { onFrame(frame) }
                         response?.takeIf {
-                            payload.size >= 2 && payload[0].u() == it.opcode && payload[1].u() == it.subtype
+                            frame.type == it.type && payload.size >= 2 && payload[0].u() == it.opcode &&
+                                payload[1].u() == it.subtype && runCatching { it.matches(payload) }.getOrDefault(false)
                         }?.result?.complete(payload)
                     }
                 }
@@ -55,14 +58,15 @@ class SonySession(private val transport: ByteTransport, scope: CoroutineScope,
     }
     private suspend fun writeFrame(frame: Frame) = writes.withLock { transport.write(Framing.encode(frame)) }
 
-    suspend fun request(payload: ByteArray, opcode: Int, subtype: Int): ByteArray = commands.withLock {
+    suspend fun request(payload: ByteArray, opcode: Int, subtype: Int, dataType: Int = Framing.DATA,
+                        matches: (ByteArray) -> Boolean = { true }): ByteArray = commands.withLock {
         check(!closed) { "Control connection closed" }
         failure.value?.let { throw IOException("Control connection closed", it) }
-        val pending = Pending(opcode, subtype, CompletableDeferred())
+        val pending = Pending(dataType, opcode, subtype, matches, CompletableDeferred())
         response = pending // Must be installed before a synchronous fake or fast device can reply.
         try {
             withTimeout(timeoutMs) {
-                writeFrame(Frame(Framing.DATA, sequence, payload))
+                writeFrame(Frame(dataType, sequence, payload))
                 pending.result.await()
             }
         } finally { response = null; pending.result.cancel() }

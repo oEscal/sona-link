@@ -57,7 +57,8 @@ abstract class GenerateLicenseAssets : DefaultTask() {
     }
 }
 val generateLicenseAssets = tasks.register<GenerateLicenseAssets>("generateLicenseAssets") {
-    notices.from(rootProject.file("LICENSE"), rootProject.file("THIRD_PARTY_NOTICES.md"))
+    notices.from(rootProject.file("LICENSE"), rootProject.file("THIRD_PARTY_NOTICES.md"),
+        rootProject.file("docs/licenses/NULLPOINT-LICENSE.txt"), rootProject.file("docs/licenses/NULLPOINT-NOTICE.txt"))
     outputDirectory.set(layout.buildDirectory.dir("generated/licenseAssets"))
 }
 androidComponents.onVariants { variant ->

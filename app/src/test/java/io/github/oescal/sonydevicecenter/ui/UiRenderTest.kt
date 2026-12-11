@@ -77,6 +77,39 @@ class UiRenderTest {
         compose.onNodeWithTag("controls-grid").performScrollToNode(hasText("Cinema"))
         compose.onNodeWithText("Cinema").assertIsNotEnabled()
     }
+    @Test fun disconnectHasItsOwnFilledColorInDarkTheme() {
+        var action: UiAction? = null
+        compose.setContent { DeviceCenterTheme(dark = true, dynamic = false) { DeviceCenterScreen(connected, { action = it }) } }
+        compose.onNodeWithText("Disconnect").assertIsDisplayed()
+        save("disconnect-dark")
+        compose.onNodeWithText("Disconnect").performClick()
+        compose.runOnIdle { check(action == UiAction.Disconnect) }
+    }
+    @Test fun connectedHostsExposeConnectionAndPlaybackActions() {
+        var action: UiAction? = null
+        val hosts = listOf(ConnectedHost("AA:BB:CC:DD:EE:01", "My phone", 1, playback = true),
+            ConnectedHost("AA:BB:CC:DD:EE:02", "Work laptop", 2))
+        compose.setContent { DeviceCenterTheme(dark = true, dynamic = false) {
+            DeviceCenterScreen(connected.copy(headphone = connected.headphone.copy(hosts = hosts)), { action = it })
+        } }
+        compose.onNodeWithTag("controls-grid").performScrollToNode(hasText("Connected devices"))
+        compose.onNodeWithContentDescription("Work laptop").performScrollTo().assertIsOn().performClick()
+        compose.runOnIdle { check(action == UiAction.HostConnection(hosts[1].address, false)) }
+        compose.onNodeWithContentDescription("Use Work laptop for audio").performScrollTo().performClick()
+        compose.runOnIdle { check(action == UiAction.PlaybackHost(hosts[1].address)) }
+        save("connected-devices-dark")
+    }
+    @Test fun allFourTileAddButtonsDispatchTheirOwnTile() {
+        var action: UiAction? = null
+        compose.setContent { DeviceCenterTheme(dynamic = false) { DeviceCenterScreen(connected, { action = it }) } }
+        for (toggle in HeadphoneToggle.entries) {
+            val label = "Add ${toggle.label.lowercase()} tile"
+            compose.onNodeWithTag("controls-grid").performScrollToNode(hasText(label))
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.runOnIdle { check(action == UiAction.AddTile(toggle)) }
+        }
+        save("four-tiles-light")
+    }
     private fun save(name: String) {
         compose.waitForIdle()
         val image = compose.onRoot().captureToImage()

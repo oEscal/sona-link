@@ -17,12 +17,20 @@ class SonyProtocol(val session: SonySession, val profile: Profile, private var a
     private var functions: Set<Int>? = null
     private var lastAutoOffTimer: Int = 0
     private val confirmed = ConcurrentHashMap.newKeySet<Feature>()
-    init { session.onPayload = ::accept }
+    private val peripheral = PeripheralCommands()
+    private var table2Supported = false
+    init {
+        session.onPayload = ::accept
+        session.onFrame = { frame ->
+            if (frame.type == 14 && table2Supported) runCatching { acceptDevices(frame.payload) }
+        }
+    }
 
     suspend fun initialize() {
         if (commands.v2) {
             val info = query(0x00, 0, 0x01)
             require(info.size >= 8 && info[6].u() == 0) { "Unsupported Sony protocol response" }
+            table2Supported = info[7].u() == 0
             optional {
                 val p = query(6, 0, 7)
                 require(p.size >= 3 && p.size >= 3 + p[2].u() * 2)
@@ -51,6 +59,7 @@ class SonyProtocol(val session: SonySession, val profile: Profile, private var a
     }
 
     private fun candidate(feature: Feature): Boolean {
+        if (feature == Feature.DEVICES) return commands.v2 && table2Supported
         if (feature in confirmed) return true
         if (!commands.v2) return when (feature) {
             Feature.BATTERY, Feature.NOISE -> true
@@ -68,6 +77,7 @@ class SonyProtocol(val session: SonySession, val profile: Profile, private var a
             Feature.AUTO_OFF -> setOf(0x25)
             Feature.BGM -> setOf(0xe6, 0xeb)
             Feature.CINEMA -> setOf(0xe5)
+            Feature.DEVICES -> emptySet()
         }
         functions?.let { return it.any { code -> code in codes } }
         // Safe generation is already established; GET readback is the fallback for known profiles.
@@ -134,6 +144,16 @@ class SonyProtocol(val session: SonySession, val profile: Profile, private var a
                     }
                 }
                 Feature.CINEMA -> query(0xe6, 4, 0xe7).also(::acceptChecked)
+                Feature.DEVICES -> {
+                    try { readDevices() }
+                    catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        if (feature in confirmed || peripheral.listType == 0) throw e
+                        peripheral.listType = 0
+                        try { readDevices() }
+                        catch (fallback: Exception) { peripheral.listType = 2; throw fallback }
+                    }
+                }
             }
             confirmed.add(feature)
             _state.update { it.copy(unavailable = it.unavailable - feature) }
@@ -141,6 +161,50 @@ class SonyProtocol(val session: SonySession, val profile: Profile, private var a
             currentCoroutineContext().ensureActive()
             if (e is CancellationException && e !is TimeoutCancellationException) throw e
             _state.update { it.copy(unavailable = it.unavailable + (feature to "Headphones did not return this setting. Try refreshing.")) }
+        }
+    }
+
+    private suspend fun readDevices() {
+        val reply = session.request(peripheral.get(), 0x37, peripheral.listType, dataType = 14)
+        acceptDevices(reply)
+    }
+    private fun acceptDevices(p: ByteArray) {
+        if (p.size < 2 || p[0].u() !in listOf(0x37, 0x39) || p[1].u() !in listOf(0, 2)) return
+        val hosts = peripheral.decode(p)
+        // A notification can use the other list layout. Keep the subtype that
+        // answered our GET for subsequent connection commands and reply matching.
+        confirmed.add(Feature.DEVICES)
+        _state.update { it.copy(hosts = hosts, unavailable = it.unavailable - Feature.DEVICES) }
+    }
+    suspend fun setHostConnected(address: String, connected: Boolean) = updateHost(address, connected)
+    suspend fun setPlaybackHost(address: String) = updateHost(address, null)
+    private suspend fun updateHost(address: String, connected: Boolean?) {
+        require(candidate(Feature.DEVICES) && Feature.DEVICES in confirmed) { "Connected device management is unavailable." }
+        check(Feature.DEVICES !in state.value.unavailable) { "Refresh connected devices before changing them." }
+        val host = state.value.hosts?.firstOrNull { it.address.equals(address, ignoreCase = true) }
+            ?: error("This device is no longer paired with the headphones. Refresh and try again.")
+        if (connected == null) require(host.connected) { "Connect this device before selecting it for playback." }
+        val write = if (connected == null) peripheral.playback(host.address) else peripheral.connect(host.address, connected)
+        try {
+            val reply = session.request(write, 0x3d, if (connected == null) 1 else peripheral.listType, dataType = 14) {
+                peripheral.matchesResult(it, host.address, connected)
+            }
+            peripheral.checkResult(reply, connected)
+            // Connecting an idle host can take several seconds after IN_PROGRESS.
+            // Poll only the list; never resend the connection command.
+            repeat(20) {
+                delay(500)
+                readFeature(Feature.DEVICES)
+                val actual = state.value.hosts?.firstOrNull { it.address == host.address }
+                if (Feature.DEVICES !in state.value.unavailable && actual != null &&
+                    (if (connected == null) actual.playback else actual.connected == connected)) return
+            }
+            error("The device connection could not be confirmed. Current devices have been refreshed.")
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (e is CancellationException && e !is TimeoutCancellationException) throw e
+            readFeature(Feature.DEVICES)
+            throw e
         }
     }
 

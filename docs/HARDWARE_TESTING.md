@@ -21,15 +21,24 @@ controllers before the baseline test. Pair using Android settings.
    Test Adaptive Volume only if advertised. Its absence is not an off value.
    Exercise each advertised auto-power-off option, including Never and When taken
    off. Preserve the headset's last timer when switching to/from these options.
-6. Add both tiles. Test with the app visible, app closed, process killed and phone
+6. Add all four tiles. Test with the app visible, app closed, process killed and phone
    locked. Unlock should precede a change. Cached labels must say Saved; actions
    should refresh first and end their temporary service/notification afterward.
-7. Rapidly tap app controls and both tiles. Only one operation should run at once.
+   NC and Ambient must be mutually exclusive; tapping the active tile sets Off.
+   Background Music and Cinema must be mutually exclusive; tapping the active
+   tile restores Standard. Keep the saved ambient level and Background room.
+7. Rapidly tap app controls and all tiles. Only one operation should run at once.
    Turn off the headset mid-update, interrupt the link and reconnect. No old edit
    should replay, and a rejected write must not appear accepted.
 8. Change noise mode using the headset button while the app is visible. Confirm
    the UI follows device notifications. Test with another multipoint host and a
    competing controller; connection failures should be bounded and retryable.
+9. In Connected devices, compare the headphone's paired-host list, both connected
+   slots and the audio-source badge with Sound Connect. Connect a saved computer,
+   disconnect it, and switch playback while both hosts remain connected. Try a
+   powered-off host, a full connection list, and a call in progress: rejected or
+   unconfirmed changes must show the actual state. Disconnecting the controlling
+   phone may close the control session; reconnect manually to continue testing.
 
 ## Legacy and UI
 
@@ -39,6 +48,7 @@ controllers before the baseline test. Pair using Android settings.
   preserves the wind setting. Mark other model checks individually, never inferred.
 - Check a narrow phone and expanded/tablet window, portrait/landscape, light/dark
   themes, large font/display size, TalkBack labels/selected states and slider values.
+  Verify the filled Disconnect button has readable text in dark and dynamic themes.
 - A successful APK build, emulator run or protocol fixture test does not establish
   a successful hardware command, audible DSP effect, store release or signing.
 

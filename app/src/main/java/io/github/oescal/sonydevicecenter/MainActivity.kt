@@ -48,8 +48,8 @@ class MainActivity : ComponentActivity() {
         val component = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName::class.java)
             else intent.getParcelableExtra<ComponentName>(Intent.EXTRA_COMPONENT_NAME)
         section.value = intent.getStringExtra("section") ?: when {
-            component?.className?.endsWith("ListeningTile") == true -> "listening"
-            component?.className?.endsWith("NoiseTile") == true -> "noise"
+            component?.className?.let { it.endsWith("ListeningTile") || it.endsWith("CinemaTile") } == true -> "listening"
+            component?.className?.let { it.endsWith("NoiseTile") || it.endsWith("AmbientTile") } == true -> "noise"
             else -> ""
         }
     }
@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         when (action) {
             UiAction.Permission -> permission.launch(Manifest.permission.BLUETOOTH_CONNECT)
             UiAction.BluetoothSettings -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-            is UiAction.AddTile -> addTile(action.listening)
+            is UiAction.AddTile -> addTile(action.toggle)
             else -> lifecycleScope.launch {
                 when (action) {
                     UiAction.Connect -> controller.connect()
@@ -73,21 +73,22 @@ class MainActivity : ComponentActivity() {
                     is UiAction.Speak -> controller.speak(action.enabled)
                     is UiAction.Adaptive -> controller.adaptive(action.enabled)
                     is UiAction.AutoOff -> controller.autoOff(action.value)
+                    is UiAction.HostConnection -> controller.hostConnection(action.address, action.connected)
+                    is UiAction.PlaybackHost -> controller.playbackHost(action.address)
                     else -> Unit
                 }
             }
         }
     }
-    private fun addTile(listening: Boolean) {
+    private fun addTile(toggle: HeadphoneToggle) {
         if (Build.VERSION.SDK_INT >= 33) {
             getSystemService(StatusBarManager::class.java).requestAddTileService(
-                ComponentName(this, if (listening) ListeningTile::class.java else NoiseTile::class.java),
-                if (listening) "Listening mode" else "Noise control",
-                Icon.createWithResource(this, if (listening) R.drawable.ic_listening else R.drawable.ic_noise),
+                ComponentName(this, toggle.serviceClass()), toggle.label,
+                Icon.createWithResource(this, toggle.icon()),
                 mainExecutor
             ) { }
         } else {
-            android.widget.Toast.makeText(this, "Open Quick Settings, tap Edit, then add Noise control and Listening mode.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, "Open Quick Settings, tap Edit, then add ${toggle.label}.", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 }

@@ -49,7 +49,9 @@ sealed interface UiAction {
     data class Speak(val enabled: Boolean) : UiAction
     data class Adaptive(val enabled: Boolean) : UiAction
     data class AutoOff(val value: AutoPowerOff) : UiAction
-    data class AddTile(val listening: Boolean) : UiAction
+    data class AddTile(val toggle: HeadphoneToggle) : UiAction
+    data class HostConnection(val address: String, val connected: Boolean) : UiAction
+    data class PlaybackHost(val address: String) : UiAction
 }
 
 @Composable
@@ -122,8 +124,11 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
                             }
                         } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { picker = true }, enabled = state.pending == null) { Text("Choose headphones") }
-                            if (state.selected != null) OutlinedButton(onClick = { onAction(if (connected) UiAction.Disconnect else UiAction.Connect) }, enabled = state.pending == null) {
-                                Text(if (connected) "Disconnect" else "Connect")
+                            if (state.selected != null) {
+                                if (connected) Button(onClick = { onAction(UiAction.Disconnect) }, enabled = state.pending == null,
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Disconnect") }
+                                else FilledTonalButton(onClick = { onAction(UiAction.Connect) }, enabled = state.pending == null) { Text("Connect") }
                             }
                         }
                     }
@@ -153,6 +158,27 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
                 if (headphone.equalizer != null) item(span = { GridItemSpan(maxLineSpan) }, key = "equalizer") {
                     EqualizerSection(headphone, enabled, onAction)
                 }
+                headphone.hosts?.let { hosts -> item(key = "hosts") {
+                    Section("Connected devices", "Choose the devices your headphones connect to.") {
+                        if (hosts.isEmpty()) Text("The headphones have no saved devices.")
+                        hosts.forEach { host ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                FeatureSwitch(host.name, "${host.address} · ${if (host.playback) "Audio source" else if (host.connected) "Connected" else "Disconnected"}",
+                                    host.connected, enabled && Feature.DEVICES !in headphone.unavailable) {
+                                    onAction(UiAction.HostConnection(host.address, it))
+                                }
+                                if (host.connected && !host.playback) OutlinedButton(
+                                    onClick = { onAction(UiAction.PlaybackHost(host.address)) },
+                                    enabled = enabled && Feature.DEVICES !in headphone.unavailable,
+                                    modifier = Modifier.semantics { contentDescription = "Use ${host.name} for audio" }
+                                ) { Text("Use for audio") }
+                            }
+                        }
+                        Text("Disconnecting this phone also closes its control connection.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Unavailable(headphone, Feature.DEVICES)
+                    }
+                } }
                 if (headphone.dsee != null || headphone.speak != null || headphone.adaptive != null || headphone.autoOff != null) item(key = "features") {
                     Section("The finer details", "Small adjustments. Your kind of listening.") {
                         headphone.dsee?.let { FeatureSwitch("DSEE Extreme", if (it) "Auto · restore detail in compressed audio" else "Off · restore detail in compressed audio", it, enabled && Feature.DSEE !in headphone.unavailable) { value -> onAction(UiAction.Dsee(value)) } }
@@ -180,11 +206,12 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "tiles") {
                 Section("One swipe away", "Add quick controls to your Quick Settings panel.") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onAction(UiAction.AddTile(false)) }) { Text("Add noise tile") }
-                        OutlinedButton(onClick = { onAction(UiAction.AddTile(true)) }) { Text("Add listening tile") }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HeadphoneToggle.entries.forEach { toggle ->
+                            OutlinedButton(onClick = { onAction(UiAction.AddTile(toggle)) }) { Text("Add ${toggle.label.lowercase()} tile") }
+                        }
                     }
-                    Text("Long-press a tile to open its controls here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Each tile toggles its mode. Turning it off restores Off or Standard. Long-press to open its controls here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "footer") {
@@ -210,7 +237,7 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
         val context = LocalContext.current
         val notice by produceState("Loading notices…") {
             value = withContext(Dispatchers.IO) {
-                listOf("THIRD_PARTY_NOTICES.md", "LICENSE").joinToString("\n\n") { file ->
+                listOf("THIRD_PARTY_NOTICES.md", "LICENSE", "NULLPOINT-LICENSE.txt", "NULLPOINT-NOTICE.txt").joinToString("\n\n") { file ->
                     context.assets.open(file).bufferedReader().use { it.readText() }
                 }
             }
@@ -318,6 +345,7 @@ private fun featureName(value: Feature) = when (value) {
     Feature.BATTERY -> "Battery"; Feature.NOISE -> "Noise control"; Feature.EQ -> "Equalizer"
     Feature.DSEE -> "DSEE Extreme"; Feature.SPEAK -> "Speak-to-Chat"; Feature.ADAPTIVE -> "Adaptive Volume"
     Feature.AUTO_OFF -> "Auto power off"; Feature.BGM -> "Background music"; Feature.CINEMA -> "Cinema"
+    Feature.DEVICES -> "Connected devices"
 }
 
 @Preview(showBackground = true)

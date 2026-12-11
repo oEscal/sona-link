@@ -13,13 +13,28 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import io.github.oescal.sonydevicecenter.*
 import io.github.oescal.sonydevicecenter.data.*
-import io.github.oescal.sony.protocol.Feature
 import kotlinx.coroutines.*
 
-class NoiseTile : HeadphoneTile(false)
-class ListeningTile : HeadphoneTile(true)
+// Keep the original component names so installed Noise/Listening tiles migrate in place.
+class NoiseTile : HeadphoneTile(HeadphoneToggle.NOISE_CANCELLING)
+class AmbientTile : HeadphoneTile(HeadphoneToggle.AMBIENT)
+class ListeningTile : HeadphoneTile(HeadphoneToggle.BACKGROUND_MUSIC)
+class CinemaTile : HeadphoneTile(HeadphoneToggle.CINEMA)
 
-abstract class HeadphoneTile(private val listening: Boolean) : TileService() {
+fun HeadphoneToggle.serviceClass(): Class<out HeadphoneTile> = when (this) {
+    HeadphoneToggle.NOISE_CANCELLING -> NoiseTile::class.java
+    HeadphoneToggle.AMBIENT -> AmbientTile::class.java
+    HeadphoneToggle.BACKGROUND_MUSIC -> ListeningTile::class.java
+    HeadphoneToggle.CINEMA -> CinemaTile::class.java
+}
+fun HeadphoneToggle.icon(): Int = when (this) {
+    HeadphoneToggle.NOISE_CANCELLING -> R.drawable.ic_noise
+    HeadphoneToggle.AMBIENT -> R.drawable.ic_ambient
+    HeadphoneToggle.BACKGROUND_MUSIC -> R.drawable.ic_listening
+    HeadphoneToggle.CINEMA -> R.drawable.ic_cinema
+}
+
+abstract class HeadphoneTile(private val toggle: HeadphoneToggle) : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observing: Job? = null
     private val controller get() = (application as SonyApplication).controller
@@ -35,27 +50,13 @@ abstract class HeadphoneTile(private val listening: Boolean) : TileService() {
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
     private fun render(state: AppState) {
         val tile = qsTile ?: return
-        val connected = state.connection == Connection.CONNECTED
-        val live = connected && if (listening) state.headphone.listeningAvailable
-            else Feature.NOISE !in state.headphone.unavailable
-        val unsupported = connected && if (listening) state.headphone.listeningMode == null else state.headphone.noise == null
-        val value = if (live) {
-            if (listening) state.headphone.listeningMode?.label else state.headphone.noise?.mode?.label
-        } else if (listening) state.savedListening else state.savedNoise
-        tile.label = if (listening) "Listening mode" else "Noise control"
-        tile.subtitle = when {
-            state.pending != null -> "Updating…"
-            state.access == Access.PERMISSION -> "Set up in app"
-            state.access == Access.BLUETOOTH_OFF -> "Bluetooth is off"
-            unsupported -> "Not supported"
-            live -> value ?: "Not supported"
-            value != null -> "Saved · $value"
-            else -> "Tap to connect"
-        }
-        tile.state = when {
-            state.pending != null || state.access == Access.UNSUPPORTED || unsupported -> Tile.STATE_UNAVAILABLE
-            live -> Tile.STATE_ACTIVE
-            else -> Tile.STATE_INACTIVE
+        val presentation = toggle.presentation(state)
+        tile.label = toggle.label
+        tile.subtitle = presentation.subtitle
+        tile.state = when (presentation.status) {
+            TileStatus.ACTIVE -> Tile.STATE_ACTIVE
+            TileStatus.INACTIVE -> Tile.STATE_INACTIVE
+            TileStatus.UNAVAILABLE -> Tile.STATE_UNAVAILABLE
         }
         tile.contentDescription = "${tile.label}. ${tile.subtitle}"
         tile.updateTile()
@@ -69,7 +70,7 @@ abstract class HeadphoneTile(private val listening: Boolean) : TileService() {
                 val state = controller.state.value
                 if (state.access != Access.READY || state.selected == null) openApp()
                 else try {
-                    startForegroundService(Intent(this@HeadphoneTile, TileActionService::class.java).putExtra("listening", listening))
+                    startForegroundService(Intent(this@HeadphoneTile, TileActionService::class.java).putExtra("toggle", toggle.name))
                 } catch (_: RuntimeException) {
                     Toast.makeText(this@HeadphoneTile, "Open Device Center to connect and try again.", Toast.LENGTH_LONG).show()
                 }
@@ -79,8 +80,8 @@ abstract class HeadphoneTile(private val listening: Boolean) : TileService() {
     }
     @SuppressLint("StartActivityAndCollapseDeprecated") // Intent overload is required on API 31–33 only.
     private fun openApp() {
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("section", if (listening) "listening" else "noise")
-        if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, if (listening) 2 else 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("section", toggle.section)
+        if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, toggle.ordinal + 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         else @Suppress("DEPRECATION") startActivityAndCollapse(intent)
     }
 }
@@ -92,6 +93,8 @@ class TileActionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (running) return START_NOT_STICKY
         if (intent == null) { stopSelf(); return START_NOT_STICKY }
+        val toggle = HeadphoneToggle.entries.firstOrNull { it.name == intent.getStringExtra("toggle") }
+        if (toggle == null) { stopSelf(); return START_NOT_STICKY }
         running = true
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(NotificationChannel("tile_actions", "Headphone controls", NotificationManager.IMPORTANCE_LOW))
@@ -109,10 +112,10 @@ class TileActionService : Service() {
         scope.launch {
             val controller = (application as SonyApplication).controller
             try {
-                val ok = controller.cycle(intent.getBooleanExtra("listening", false))
+                val ok = controller.toggle(toggle)
                 if (!ok) Toast.makeText(this@TileActionService, controller.state.value.error ?: "Another update is in progress", Toast.LENGTH_LONG).show()
             } finally {
-                for (tile in listOf(NoiseTile::class.java, ListeningTile::class.java)) TileService.requestListeningState(this@TileActionService, ComponentName(this@TileActionService, tile))
+                for (tile in HeadphoneToggle.entries) TileService.requestListeningState(this@TileActionService, ComponentName(this@TileActionService, tile.serviceClass()))
                 running = false
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
