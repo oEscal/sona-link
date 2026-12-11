@@ -67,10 +67,12 @@ Successful output:
 | File | Purpose |
 | --- | --- |
 | `dist/sony-device-center.apk` | Signed release APK to install or distribute |
+| `dist/sony-device-center-wear.apk` | Signed watch companion APK |
 | `dist/SIGNING_CERTIFICATE.txt` | Verified APK signature and certificate report |
+| `dist/WEAR_SIGNING_CERTIFICATE.txt` | Verified watch signature, checked against the same certificate |
 | `dist/SHA256SUMS` | APK checksum; check with `cd dist && sha256sum -c SHA256SUMS` |
 
-These three outputs are cleared when a configured build starts, so a failed
+These five outputs are cleared when a configured build starts, so a failed
 build cannot leave an older APK presented as its result. Other files in `dist/`
 are preserved. No publication, Git tag, commit, or device installation is performed.
 An APK signed with your release key cannot update an installation signed with
@@ -96,8 +98,11 @@ different identity. Run the signed release command once credentials are ready.
 
 If caches must stay inside writable directories, export `GRADLE_USER_HOME` and
 `ANDROID_USER_HOME` before either command. Use JDK 21 for Robolectric tests.
-The app's version is set by `versionName` / `versionCode` in
-`app/build.gradle.kts`; increase `versionCode` before distributing an update.
+Both applications share version metadata in the root `build.gradle.kts`;
+increase `sonyVersionCode` before distributing an update. Both release APKs must
+pass signer verification against the same expected certificate before either is
+exported. Their application IDs match for Data Layer communication.
+The watch debug/unsigned release APKs are under `wear/build/outputs/apk/`.
 
 Build and signature verification do not establish headset compatibility. Follow
 [hardware acceptance](HARDWARE_TESTING.md) separately before a public release.

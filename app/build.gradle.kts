@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.oescal.sonydevicecenter"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = rootProject.extra["sonyVersionCode"] as Int
+        versionName = rootProject.extra["sonyVersionName"] as String
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
@@ -71,6 +71,11 @@ tasks.withType<Test>().configureEach {
     doFirst { testHome.mkdirs() }
 }
 dependencies {
+    implementation(project(":wear-shared"))
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    // Play services brings Fragment 1.0 transitively; ActivityResult requires modern Fragment.
+    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
     implementation(project(":sony-protocol"))
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3:1.5.0")

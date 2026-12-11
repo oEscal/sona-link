@@ -9,6 +9,55 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HeadphoneControllerTest {
+    private fun watch(action: io.github.oescal.sony.wear.Action = io.github.oescal.sony.wear.Action.NOISE) =
+        io.github.oescal.sony.wear.Command(id="request-1",target=headphones.address,createdAt=System.currentTimeMillis(),
+            action=action,noise=io.github.oescal.sony.wear.NoiseMode.ANC)
+    @Test fun watchColdOperationCapturesConfirmedStateBeforeSessionCloses() = runTest {
+        val wire=BatteryOnlyWire(modes=true)
+        val controller=modeController(wire,backgroundScope)
+        val reply=controller.remote(watch())
+        assertEquals(io.github.oescal.sony.wear.Outcome.CONFIRMED,reply.outcome)
+        assertEquals(NoiseMode.ANC,reply.state.headphone.noise?.mode)
+        assertEquals(82,reply.state.headphone.battery?.main)
+        assertEquals(Connection.DISCONNECTED,controller.state.value.connection)
+        assertTrue(wire.closed)
+    }
+    @Test fun staleWidgetReturnsActualStateWithoutWriting() = runTest {
+        val wire=BatteryOnlyWire(modes=true).apply { noiseMode=NoiseMode.AMBIENT }
+        val reply=modeController(wire,backgroundScope).remote(watch().copy(displayedNoise=io.github.oescal.sony.wear.NoiseMode.OFF))
+        assertEquals(io.github.oescal.sony.wear.Outcome.CONFLICT,reply.outcome)
+        assertEquals(NoiseMode.AMBIENT,reply.state.headphone.noise?.mode)
+        assertTrue(wire.payloads.none { it[0].toInt() and 255 == 0x68 })
+    }
+    @Test fun watchRejectsChangedTargetWithoutOpeningBluetooth() = runTest {
+        val access=FakeAccess(Access.READY)
+        val reply=HeadphoneController(access,MemoryStore(),backgroundScope).remote(watch().copy(target="different"))
+        assertEquals(io.github.oescal.sony.wear.Outcome.REJECTED,reply.outcome)
+        assertEquals(0,access.opens)
+    }
+    @Test fun watchAndPhoneShareGateAndDoNotQueue() = runTest {
+        val access=FakeAccess(Access.READY).apply { connectionDelay=1000 }
+        val controller=HeadphoneController(access,MemoryStore(),backgroundScope)
+        val first=async { controller.connect() }; runCurrent()
+        assertEquals(io.github.oescal.sony.wear.Outcome.BUSY,controller.remote(watch()).outcome)
+        first.await()
+        assertEquals(1,access.opens)
+    }
+    @Test fun watchPermissionsTimeoutAndUnsupportedAreRejectedWithoutSet() = runTest {
+        for(access in listOf(Access.PERMISSION,Access.BLUETOOTH_OFF)) {
+            val device=FakeAccess(access)
+            assertEquals(io.github.oescal.sony.wear.Outcome.REJECTED,
+                HeadphoneController(device,MemoryStore(),backgroundScope).remote(watch()).outcome)
+            assertEquals(0,device.opens)
+        }
+        val wire=BatteryOnlyWire()
+        assertEquals(io.github.oescal.sony.wear.Outcome.REJECTED,
+            modeController(wire,backgroundScope).remote(watch()).outcome)
+        assertTrue(wire.payloads.none { it[0].toInt() and 255 == 0x68 })
+        val slow=FakeAccess(Access.READY).apply { connectionDelay=50_000 }
+        assertEquals(io.github.oescal.sony.wear.Outcome.REJECTED,
+            HeadphoneController(slow,MemoryStore(),backgroundScope).remote(watch()).outcome)
+    }
     @Test fun deniedPermissionNeverOpensBluetoothOrDiscardsSelection() = runTest {
         val access = FakeAccess(Access.PERMISSION)
         val controller = HeadphoneController(access, MemoryStore(), backgroundScope)

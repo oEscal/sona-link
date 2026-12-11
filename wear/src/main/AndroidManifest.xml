@@ -1,0 +1,46 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.hardware.type.watch" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <application android:name=".WearApplication" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:label="@string/app_name"
+        android:icon="@drawable/ic_headphones" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:taskAffinity="io.github.oescal.sonydevicecenter.wear">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <service android:name=".WatchRequestService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <!-- The library authenticates the Play services UID; state is package/signature scoped. -->
+        <service android:name=".WatchDataListenerService" android:exported="true" tools:ignore="ExportedService">
+            <intent-filter><action android:name="com.google.android.gms.wearable.DATA_CHANGED"/>
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/sony/v1/"/>
+            </intent-filter>
+        </service>
+        <service android:name=".NoiseWidgetService" android:exported="true" android:enabled="@bool/widgets_available"
+            android:label="@string/noise_widget" android:icon="@drawable/ic_headphones"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER"/>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER"/>
+            </intent-filter>
+            <meta-data android:name="androidx.glance.wear.widget.provider" android:resource="@xml/noise_widget"/>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_headphones"/>
+        </service>
+        <service android:name=".ListeningWidgetService" android:exported="true" android:enabled="@bool/widgets_available"
+            android:label="@string/listening_widget" android:icon="@drawable/ic_headphones"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER"/>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER"/>
+            </intent-filter>
+            <meta-data android:name="androidx.glance.wear.widget.provider" android:resource="@xml/listening_widget"/>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_headphones"/>
+        </service>
+        <service android:name=".DevicesWidgetService" android:exported="true" android:enabled="@bool/widgets_available"
+            android:label="@string/devices_widget" android:icon="@drawable/ic_headphones"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER"/>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER"/>
+            </intent-filter>
+            <meta-data android:name="androidx.glance.wear.widget.provider" android:resource="@xml/devices_widget"/>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_headphones"/>
+        </service>
+    </application>
+</manifest>

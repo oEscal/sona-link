@@ -2,7 +2,30 @@
 
 A native Kotlin / Jetpack Compose controller for Sony headphones. Designed around
 the **WH-1000XM6**, with conservative V1/V2 compatibility for other Sony models.
-Android **12 or newer** is required. No account or network connection is needed.
+Android **12 or newer** is required on the phone. Headphone control works locally
+without an account. The optional Wear OS companion uses Google Play services'
+Data Layer through a paired phone.
+
+## Protocol sources
+
+The primary reference is **[marconvcm/sony-device-center](https://github.com/marconvcm/sony-device-center)**,
+inspected at [revision 897022b041b7b312f6ccbd6956e5f0c6e6e76b57](https://github.com/marconvcm/sony-device-center/tree/897022b041b7b312f6ccbd6956e5f0c6e6e76b57).
+Its desktop protocol library and tests supplied the framing, checksums, ACKs,
+V1/V2 commands, model profiles, noise control and EQ behavior ported into Kotlin.
+See its [protocol sources](https://github.com/marconvcm/sony-device-center/tree/897022b041b7b312f6ccbd6956e5f0c6e6e76b57/libs/sony-protocol).
+
+- [SonyHub](https://github.com/gst537/SonyHub/tree/ed5b3ccf69ea60d7b10429c3c04b704b327ddf15)
+  contributed the XM6 listening-mode packet layouts, inverted enable flags,
+  effect-switching order, room behavior and EQ restrictions.
+- [SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient) provided
+  protocol definitions used to cross-check capabilities, presets and power-off options.
+- [Nullpoint](https://github.com/mehrshaad/nullpoint/tree/a8411be30560cc86e215e39c89494c668d26fab2)
+  supplied additional XM6 audio/EQ references and Table 2 device-management
+  layouts, connection slots, playback rights and packet tests.
+
+These are community reverse-engineered references. This app does not use a Sony
+SDK. The existing GPL-3.0 license and retained upstream notices remain in
+[LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the APK assets.
 
 ## Controls
 
@@ -43,21 +66,93 @@ The app keeps its control connection while visible. Tile actions use a temporary
 `connectedDevice` foreground service with an updating notification. It does not
 run a permanent background connection. Phone audio routing remains Android's job.
 
+## Wear OS companion
+
+The watch app supports **Wear OS 3+** and controls Noise, Listening mode and
+Connected devices **through the paired Pixel**. The phone owns headphone selection,
+Bluetooth permissions and the single RFCOMM session. EQ and audio-feature controls
+remain on the phone. Ambient level is previewed on the watch, then committed with
+Apply; mode and host actions are immediate and require confirmed readback.
+
+Three separate **Wear OS 7 widgets**—Noise, Listening mode and Devices—each support
+SMALL and LARGE sizes. ANC/Ambient and Background Music/Cinema toggle pairs are
+exclusive; switching the active toggle off restores Off or Standard. Devices
+shows the connected-host count and audio source and opens the full controls.
+Larger widgets add state, room/level information and a heading shortcut.
+
+The widgets use **Glance Wear 1.0.0-alpha24** and the documented Remote Compose
+dependency set. This API is alpha. Wear OS 7 and renderer APK
+`com.google.android.wearable.protolayout.renderer` **1.6.1+** are required;
+older watches use the watch app without legacy watch tiles. Phone Quick Settings
+tiles are unchanged. See [Google's widget setup](https://developer.android.com/training/wearables/widgets/get_started).
+
+When the Pixel is unreachable, the watch labels saved readings with their age
+and disables changes. No command is queued for reconnection. Opening a screen,
+manual Refresh, or restored phone reachability requests fresh state. An uncertain
+write is never automatically repeated. A stale widget tap refreshes the display
+and requires another tap before changing an externally changed mode.
+
+Install both APKs with the **same package name and certificate**. Watch setup,
+ADB installation and widget setup are in [the watch installation guide](docs/WEAR_OS_INSTALL.md).
+
+## Gallery
+
+Clickable native test renders use fictional devices. Watch widgets are actual
+Glance/Remote Compose **renderer previews**. The Quick Settings image is a
+**presentation preview**, not a System UI capture. No screenshot establishes
+physical-headset compatibility. See [capture details and reproduction](screenshots/README.md).
+
+<table>
+<tr><th>Phone · light</th><th>Phone · dark</th><th>Connected devices</th></tr>
+<tr>
+<td><a href="screenshots/phone-light.png"><img src="screenshots/phone-light.png" width="210" alt="Phone controls in light theme with WH-1000XM6 sample state"></a><br><sub>Listening and noise controls; native test render.</sub></td>
+<td><a href="screenshots/phone-dark.png"><img src="screenshots/phone-dark.png" width="210" alt="Dark phone controls with a readable red Disconnect button"></a><br><sub>Dark theme and filled Disconnect button.</sub></td>
+<td><a href="screenshots/phone-devices.png"><img src="screenshots/phone-devices.png" width="210" alt="Phone connected-host switches and playback-source controls with fictional devices"></a><br><sub>Host connections and audio-source selection.</sub></td>
+</tr>
+</table>
+
+<a href="screenshots/phone-quick-settings-preview.png"><img src="screenshots/phone-quick-settings-preview.png" width="420" alt="Presentation preview of all four phone Quick Settings tiles: noise cancelling, ambient, background music and cinema"></a><br>
+<sub>All four phone tiles; presentation preview using the production tile-state logic. ANC and Cinema are active in this fixture.</sub>
+
+<table>
+<tr><th>Watch · Noise</th><th>Watch · Listening</th><th>Watch · Devices</th></tr>
+<tr>
+<td><a href="screenshots/watch-noise.png"><img src="screenshots/watch-noise.png" width="190" alt="Watch noise controls with Ambient selected"></a><br><sub>ANC, Ambient and Off; level and Apply appear below.</sub></td>
+<td><a href="screenshots/watch-listening.png"><img src="screenshots/watch-listening.png" width="190" alt="Watch listening controls with Background music selected"></a><br><sub>Standard, Background Music, Cinema and rooms.</sub></td>
+<td><a href="screenshots/watch-devices.png"><img src="screenshots/watch-devices.png" width="190" alt="Watch connected-device switches and current audio source for fictional hosts"></a><br><sub>Saved hosts, connections and playback source.</sub></td>
+</tr>
+<tr><th>Noise widget</th><th>Listening widget</th><th>Devices widget</th></tr>
+<tr>
+<td><a href="screenshots/widget-noise-small.png"><img src="screenshots/widget-noise-small.png" width="210" alt="Small Noise Glance widget renderer preview with mutually exclusive ANC and Ambient toggles"></a></td>
+<td><a href="screenshots/widget-listening-small.png"><img src="screenshots/widget-listening-small.png" width="210" alt="Small Listening Glance widget renderer preview with Music and Cinema toggles"></a></td>
+<td><a href="screenshots/widget-devices-small.png"><img src="screenshots/widget-devices-small.png" width="210" alt="Small Devices Glance widget renderer preview showing two hosts and an audio source"></a></td>
+</tr>
+<tr><td><sub>SMALL · Ambient on.</sub></td><td><sub>SMALL · Background Music on.</sub></td><td><sub>SMALL · Opens device controls.</sub></td></tr>
+<tr>
+<td><a href="screenshots/widget-noise-large.png"><img src="screenshots/widget-noise-large.png" width="210" alt="Large Noise Glance widget renderer preview showing ambient level and detailed-control shortcut"></a></td>
+<td><a href="screenshots/widget-listening-large.png"><img src="screenshots/widget-listening-large.png" width="210" alt="Large Listening Glance widget renderer preview showing Café room and detailed-control shortcut"></a></td>
+<td><a href="screenshots/widget-devices-large.png"><img src="screenshots/widget-devices-large.png" width="210" alt="Large Devices Glance widget renderer preview showing host count and current audio-source name"></a></td>
+</tr>
+<tr><td><sub>LARGE · Ambient level.</sub></td><td><sub>LARGE · Preserved Café room.</sub></td><td><sub>LARGE · Audio source and status.</sub></td></tr>
+</table>
+
 ## Build
 
 Use JDK **21** for the full build and test suite, Android SDK platform
-**37.1**, and SDK Build Tools **36.0.0 or newer**. Configure `ANDROID_HOME` or an
+**37.1**, and SDK Build Tools **37.0.0**. Configure `ANDROID_HOME` or an
 untracked `local.properties` containing `sdk.dir=/absolute/path/to/your/sdk`.
 
 ```sh
 ./build.sh
 ```
 
-This runs build-tool checks, protocol/app tests, debug/release lint and builds both
-variants plus the instrumentation test APK. The debug APK is at
-`app/build/outputs/apk/debug/app-debug.apk`. For the final signed APK, configure
+This runs build-tool checks, protocol/shared/phone/watch tests, debug/release lint
+and builds both applications and their instrumentation test APKs. Debug APKs are
+`app/build/outputs/apk/debug/app-debug.apk` and
+`wear/build/outputs/apk/debug/wear-debug.apk`. For final signed APKs, configure
 your signing environment and run `./tools/build_release.sh`; it verifies the
-certificate and writes `dist/sony-device-center.apk` with a checksum. See
+both certificates and writes `dist/sony-device-center.apk` and
+`dist/sony-device-center-wear.apk` with signing reports and checksums. See
 [release build instructions](docs/RELEASING.md) and
 [the signing environment example](tools/release.env.example).
 
@@ -65,6 +160,8 @@ The wrapper downloads
 checksum-pinned Gradle 9.9.4. AGP 9.5.3 uses its bundled Kotlin 2.2.10, with the
 matching Compose compiler plugin; Compose BOM 2026.12.00 and Material 3 **1.5.0**
 provide the Expressive theme, toggle buttons, shapes, sliders and motion.
+Wear Compose Material 3 **1.7.2** supplies the watch's Expressive controls.
+Shared version metadata lives in the root `build.gradle.kts`.
 The compile SDK is 37.1; the runtime target remains API 37 and minimum API 31.
 APK compilation was also checked with JDK 27. The full verification suite uses
 JDK 21. Its isolated Robolectric cache lives under `app/build/test-home`.
@@ -85,6 +182,15 @@ Compose UI and tile services. All entry points share one operation gate/session.
 Bluetooth connection, reading and writing happen away from the UI thread. Table 2
 device requests use their own frame type; replies match the table, subtype,
 address and action so an unrelated notification cannot confirm a write.
+
+`wear-shared` contains the versioned Kotlin codec, snapshots, commands and results.
+`wear` contains the watch app, cache, bounded request service and Glance widgets.
+Phone-authored Data Items distribute state; MessageClient RPCs carry immediate
+commands/results. The bound phone listener has a 40-second budget. A user-triggered
+watch `dataSync` foreground service stops on completion or after 55 seconds.
+Persistent request receipts prevent replay after phone process death; concurrent
+operations return Busy. Temporary connections capture confirmed values before
+closing. There is no periodic polling or permanent background Bluetooth session.
 
 | Models | Protocol reference | Intended coverage |
 | --- | --- | --- |

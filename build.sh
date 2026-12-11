@@ -18,4 +18,6 @@ if [[ -z "${ANDROID_HOME:-}" && ! -f "$ROOT/local.properties" ]]; then
 fi
 "$ROOT/gradlew" --project-dir "$ROOT" --no-daemon \
   :sony-protocol:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease \
-  :app:assembleDebugAndroidTest :app:assembleDebug :app:assembleRelease "$@"
+  :app:assembleDebugAndroidTest :app:assembleDebug :app:assembleRelease \
+  :wear-shared:test :wear:testDebugUnitTest :wear:lintDebug :wear:lintRelease \
+  :wear:assembleDebugAndroidTest :wear:assembleDebug :wear:assembleRelease "$@"

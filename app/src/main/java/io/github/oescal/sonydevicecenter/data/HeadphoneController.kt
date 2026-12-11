@@ -62,7 +62,7 @@ class HeadphoneController(private val devices: DeviceAccess, private val store: 
     }
     fun onHidden() {
         visible = false
-        if (!busy) closeSession()
+        if (operations.tryLock()) try { closeSession() } finally { operations.unlock() }
     }
     suspend fun updateDevices() {
         val access = devices.access()
@@ -152,8 +152,8 @@ class HeadphoneController(private val devices: DeviceAccess, private val store: 
         current?.session?.close()
         _state.update { it.copy(connection = Connection.DISCONNECTED, headphone = HeadphoneState()) }
     }
-    private suspend fun perform(label: String, action: suspend () -> Unit): Boolean {
-        if (!operations.tryLock()) return false
+    private suspend fun perform(label: String, onBusy: () -> Unit = {}, action: suspend () -> Unit): Boolean {
+        if (!operations.tryLock()) { onBusy(); return false }
         _state.update { it.copy(pending = label, error = null) }
         return try {
             load()
@@ -174,8 +174,8 @@ class HeadphoneController(private val devices: DeviceAccess, private val store: 
             false
         } finally {
             _state.update { it.copy(pending = null) }
-            operations.unlock()
             if (!visible) closeSession()
+            operations.unlock()
         }
     }
     private suspend fun change(label: String, action: suspend SonyProtocol.() -> Unit) = perform(label) {
@@ -197,6 +197,50 @@ class HeadphoneController(private val devices: DeviceAccess, private val store: 
     suspend fun autoOff(value: AutoPowerOff) = change("Updating auto power off") { setAutoOff(value) }
     suspend fun hostConnection(address: String, connected: Boolean) = change("Updating connected devices") { setHostConnected(address, connected) }
     suspend fun playbackHost(address: String) = change("Switching playback device") { setPlaybackHost(address) }
+    /** Captures confirmed values while the temporary RFCOMM session is still alive. */
+    suspend fun remote(command: io.github.oescal.sony.wear.Command): RemoteReply {
+        var captured: AppState? = null
+        var conflict = false
+        var busy = false
+        val success = perform("Watch: ${command.action.name.lowercase()}", onBusy = { busy = true }) {
+            command.validate(System.currentTimeMillis())
+            check(command.target == state.value.selected?.address ||
+                (command.action == io.github.oescal.sony.wear.Action.REFRESH && command.target == null)) {
+                "Selected headphones changed. Refresh on the watch."
+            }
+            try {
+                ensureConnected()
+                val current = protocol!!
+                current.refresh()
+                val actual = current.state.value
+                conflict = (command.displayedNoise != null && command.displayedNoise?.name != actual.noise?.mode?.name) ||
+                    (command.displayedListening != null && command.displayedListening?.name != actual.listeningMode?.name)
+                if (!conflict) when (command.action) {
+                    io.github.oescal.sony.wear.Action.REFRESH -> Unit
+                    io.github.oescal.sony.wear.Action.NOISE -> current.setNoise(NoiseMode.valueOf(command.noise!!.name))
+                    io.github.oescal.sony.wear.Action.AMBIENT_LEVEL -> {
+                        check(actual.noise?.mode == NoiseMode.AMBIENT) { "Ambient mode changed. Refresh and try again." }
+                        current.setNoise(NoiseMode.AMBIENT, command.level!!)
+                    }
+                    io.github.oescal.sony.wear.Action.LISTENING -> current.setListening(ListeningMode.valueOf(command.listening!!.name))
+                    io.github.oescal.sony.wear.Action.ROOM -> {
+                        check(actual.listeningMode == ListeningMode.BACKGROUND) { "Select Background music first." }
+                        current.setListening(ListeningMode.BACKGROUND, Room.valueOf(command.room!!.name))
+                    }
+                    io.github.oescal.sony.wear.Action.HOST -> current.setHostConnected(command.host!!, command.connected!!)
+                    io.github.oescal.sony.wear.Action.PLAYBACK -> current.setPlaybackHost(command.host!!)
+                }
+            } finally {
+                captured = state.value.copy(headphone = protocol?.state?.value ?: state.value.headphone, pending = null)
+            }
+        }
+        return RemoteReply(captured ?: state.value, when {
+            conflict -> io.github.oescal.sony.wear.Outcome.CONFLICT
+            success -> io.github.oescal.sony.wear.Outcome.CONFIRMED
+            busy -> io.github.oescal.sony.wear.Outcome.BUSY
+            else -> io.github.oescal.sony.wear.Outcome.REJECTED
+        }, if (conflict) "Changed on another device. Check the updated state and tap again." else state.value.error)
+    }
     suspend fun toggle(toggle: HeadphoneToggle): Boolean = perform("Updating ${toggle.label.lowercase()}") {
         ensureConnected()
         val current = protocol!!
@@ -213,3 +257,4 @@ class HeadphoneController(private val devices: DeviceAccess, private val store: 
         }
     }
 }
+data class RemoteReply(val state: AppState, val outcome: io.github.oescal.sony.wear.Outcome, val message: String?)

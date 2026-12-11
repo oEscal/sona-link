@@ -70,7 +70,8 @@ if os.environ.get("TEST_SIGNATURE_INVALID"):
 assert sys.argv[1:4] == ["verify", "--verbose", "--print-certs"]
 print("Verifies")
 print("Number of signers: 1")
-print("Signer #1 certificate SHA-256 digest: " + os.environ["TEST_SIGNER_DIGEST"])
+digest = os.environ.get("TEST_WEAR_SIGNER_DIGEST", os.environ["TEST_SIGNER_DIGEST"]) if "wear-release" in sys.argv[-1] else os.environ["TEST_SIGNER_DIGEST"]
+print("Signer #1 certificate SHA-256 digest: " + digest)
 ''')
         apksigner.chmod(0o755)
         gradle = self.root / "gradlew"
@@ -90,6 +91,10 @@ assert Path(os.environ["SONY_RELEASE_STORE_FILE"]).read_bytes() == b"test keysto
 output = root / "app/build/outputs/apk/release/app-release.apk"
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_bytes(b"mock signed APK")
+if not os.environ.get("TEST_SKIP_WEAR_APK"):
+    output = root / "wear/build/outputs/apk/release/wear-release.apk"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(b"mock signed watch APK")
 ''')
         gradle.chmod(0o755)
         self.keystore = Path(self.temporary.name) / "key with spaces.p12"
@@ -123,12 +128,16 @@ output.write_bytes(b"mock signed APK")
         directory = self.root / "dist"
         self.assertEqual(b"mock signed APK", (directory / "sony-device-center.apk").read_bytes())
         self.assertIn(DIGEST, (directory / "SIGNING_CERTIFICATE.txt").read_text())
+        self.assertIn(DIGEST, (directory / "WEAR_SIGNING_CERTIFICATE.txt").read_text())
+        self.assertEqual(b"mock signed watch APK", (directory / "sony-device-center-wear.apk").read_bytes())
         self.assertEqual(
-            hashlib.sha256(b"mock signed APK").hexdigest() + "  sony-device-center.apk\n",
+            hashlib.sha256(b"mock signed APK").hexdigest() + "  sony-device-center.apk\n" +
+            hashlib.sha256(b"mock signed watch APK").hexdigest() + "  sony-device-center-wear.apk\n",
             (directory / "SHA256SUMS").read_text(),
         )
         tasks = (self.root / "tasks.txt").read_text()
-        for task in (":sony-protocol:test", ":app:testDebugUnitTest", ":app:lintRelease", ":app:assembleRelease", "--offline"):
+        for task in (":sony-protocol:test", ":app:testDebugUnitTest", ":app:lintRelease", ":app:assembleRelease",
+                     ":wear-shared:test", ":wear:testDebugUnitTest", ":wear:lintRelease", ":wear:assembleRelease", "--offline"):
             self.assertIn(task, tasks)
 
     def test_base64_keystore_and_explicit_key_password_are_supported_and_cleaned(self):
@@ -145,11 +154,14 @@ output.write_bytes(b"mock signed APK")
             ("TEST_BUILD_FAILURE", "1"),
             ("TEST_SIGNATURE_INVALID", "1"),
             ("TEST_SIGNER_DIGEST", "cd" * 32),
+            ("TEST_WEAR_SIGNER_DIGEST", "cd" * 32),
+            ("TEST_SKIP_WEAR_APK", "1"),
         ):
             with self.subTest(failure=failure):
                 directory = self.root / "dist"
                 directory.mkdir(exist_ok=True)
-                for name in ("sony-device-center.apk", "SIGNING_CERTIFICATE.txt", "SHA256SUMS", "keep.txt"):
+                for name in ("sony-device-center.apk", "sony-device-center-wear.apk", "SIGNING_CERTIFICATE.txt",
+                             "WEAR_SIGNING_CERTIFICATE.txt", "SHA256SUMS", "keep.txt"):
                     (directory / name).write_text("old output")
                 previous = self.environment.get(failure)
                 self.environment[failure] = value

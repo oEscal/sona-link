@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -17,6 +17,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- WearableListenerService authenticates the Play services caller; Data Layer enforces package/signature matching. -->
+        <service android:name=".wear.PhoneWearListenerService" android:exported="true" tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/sony/v1/" />
+            </intent-filter>
+        </service>
         <service android:name=".tiles.TileActionService" android:exported="false"
             android:foregroundServiceType="connectedDevice" />
         <service android:name=".tiles.NoiseTile" android:exported="true"

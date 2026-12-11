@@ -54,3 +54,34 @@ controllers before the baseline test. Pair using Android settings.
 
 Use a results table with **Pass / Fail / Not tested**, the observed value, and the
 test environment. Keep hardware-unverified features explicitly marked Not tested.
+
+## Paired Pixel, Wear OS 7 and widgets
+
+Record Pixel Android version, watch model/OS, renderer package version (1.6.1+),
+both APK certificate fingerprints, XM6 firmware and APK checksums. These checks
+remain separate from JVM tests, rendering and compilation:
+
+1. Install matching phone/watch packages and certificates. With the phone app
+   closed, open each watch screen and refresh. Confirm bound background RPC
+   delivery and phone permission/Bluetooth-off messages. Revoke permission and
+   recover from the phone. The watch must not request direct Bluetooth access.
+2. Test ANC/Ambient/Off and level 1/20 with Apply, all listening modes and rooms,
+   saved-host switches and playback selection against Sound Connect. Verify the
+   controlling Pixel's disconnect reports loss/uncertainty without fabricating a
+   confirmed write; reconnect manually.
+3. Add all three widgets in both sizes. Verify exclusivity, Off/Standard
+   transitions, ambient/room preservation, pending states, failures and heading
+   shortcuts. Change the mode on the phone, then tap an old widget: it must
+   return updated state and require another tap.
+4. Lose phone reachability, kill/recreate the watch process and tap controls.
+   Saved state must show its age, changes must be disabled and no mutation must
+   replay after reconnect. Kill the phone during an operation and retry delivery
+   of the same request: read actual state, never issue a second SET.
+5. Race a watch action, phone UI action and phone tile. Only one shared operation
+   may proceed; others return Busy. Interrupt transport mid-write and confirm
+   timeout behavior, no persistent FGS and no automatic retry.
+6. Check small/large round screens, font scaling, TalkBack selected/disabled
+   labels, swipe-back and crown/bezel navigation. Inspect both widget container
+   shapes with the real renderer and capture actual launcher/System UI surfaces.
+7. Test a Wear OS 3–6 watch separately: the app should work through the phone,
+   with no legacy watch tiles or unavailable Wear OS 7 widget services exposed.

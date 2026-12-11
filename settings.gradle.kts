@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "SonyDeviceCenter"
-include(":app", ":sony-protocol")
+include(":app", ":sony-protocol", ":wear", ":wear-shared")

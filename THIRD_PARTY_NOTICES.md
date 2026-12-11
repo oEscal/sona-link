@@ -4,7 +4,9 @@ The Android application is distributed under the repository's existing GPL-3.0
 license. Protocol layouts and behavior were ported/reimplemented from:
 
 - [marconvcm/sony-device-center](https://github.com/marconvcm/sony-device-center),
-  local checkout inspected for V1/V2 commands, model profiles, noise control and EQ.
+  primary reference, inspected at revision
+  `897022b041b7b312f6ccbd6956e5f0c6e6e76b57` for framing, V1/V2 commands,
+  model profiles, noise control and EQ.
 - [gst537/SonyHub](https://github.com/gst537/SonyHub/tree/ed5b3ccf69ea60d7b10429c3c04b704b327ddf15),
   MIT; listening-mode layouts, mode switching order and EQ restrictions.
 - [mos9527/SonyHeadphonesClient](https://github.com/mos9527/SonyHeadphonesClient),
