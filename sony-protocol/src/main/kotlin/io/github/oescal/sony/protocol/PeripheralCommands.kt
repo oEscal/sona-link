@@ -4,6 +4,14 @@ package io.github.oescal.sony.protocol
  * See THIRD_PARTY_NOTICES.md. Table 1 opcodes must never be used for these frames. */
 class PeripheralCommands {
     var listType: Int = 2
+    // SonyHeadphonesClient ProtocolV2T2, PeripheralStatusPairingDeviceManagementCommon.
+    fun pairingStatus() = bytes(0x32, listType)
+    fun pairingSet(enabled: Boolean) = bytes(0x34, listType, if (enabled) 1 else 0, 0)
+    fun pairing(p: ByteArray): Boolean {
+        require(p.size == 4 && p[0].u() in setOf(0x33, 0x35) && p[1].u() == listType && p[2].u() in 0..1)
+        check(p[3].u() == 0) { "Pairing is unavailable on the headphones." }
+        return p[2].u() == 1
+    }
     fun get() = bytes(0x36, listType)
     private fun encodeAddress(value: String): ByteArray {
         require(Regex("[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}").matches(value)) { "Invalid Bluetooth address" }
@@ -13,6 +21,7 @@ class PeripheralCommands {
     fun playback(address: String) = bytes(0x3c, 1) + encodeAddress(address)
     fun decode(p: ByteArray): List<ConnectedHost> {
         require(p.size >= 4 && p[0].u() in listOf(0x37, 0x39) && p[1].u() in listOf(0, 2))
+        require(p[2].u() <= 64) { "Too many connected devices" }
         var index = 3
         val hosts = List(p[2].u()) {
             val fixed = if (p[1].u() == 2) 22 else 19
@@ -26,6 +35,7 @@ class PeripheralCommands {
                 ((p[index++].u() shl 16) or (p[index++].u() shl 8) or p[index++].u())
             } else 0xffffff
             val length = p[index++].u()
+            require(length <= 248) { "Device name is too long" }
             require(index + length < p.size) { "Truncated device name" }
             val name = p.copyOfRange(index, index + length).toString(Charsets.UTF_8).trimEnd('\u0000')
             index += length

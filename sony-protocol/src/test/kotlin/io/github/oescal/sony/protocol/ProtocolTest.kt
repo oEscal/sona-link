@@ -86,6 +86,30 @@ class ProtocolTest {
         assertEquals(3, seen.size)
         session.close()
     }
+    @Test fun readerAckWriteTimeoutFailsAndClosesWholeSession() = runTest {
+        val wire = FakeWire(automatic = false).apply { stallAckWrites = true }
+        val session = SonySession(wire, backgroundScope, 25)
+        val request = async { runCatching { session.request(bytes(0x66, 0x19), 0x67, 0x19) } }
+        runCurrent()
+        wire.inject(Frame(12, 0, bytes(0x67, 0x19, 1, 0, 0, 0, 0, 0, 0)))
+        runCurrent()
+        advanceTimeBy(26)
+        runCurrent()
+        assertTrue(request.await().isFailure)
+        assertNotNull(session.failure.value)
+        assertTrue(wire.closed)
+    }
+    @Test fun stalledSetTransportWriteTerminatesSessionAndIsNotReplayed() = runTest {
+        val wire = FakeWire().apply { stallNoiseSetWrites = true }
+        val session = SonySession(wire, backgroundScope, 25)
+        val protocol = SonyProtocol(session, Profile.named("WH-1000XM6")!!)
+        protocol.initialize(setOf(Feature.NOISE), includeMetadata = false, includePresets = false)
+        val error = assertFailsWith<ProtocolOperationException> { protocol.setNoise(NoiseMode.ANC) }
+        assertEquals(ChangeOutcome.UNKNOWN, error.outcome)
+        assertNotNull(session.failure.value)
+        assertTrue(wire.closed)
+        assertEquals(1, wire.sent.count { it.payload.firstOrNull()?.u() == 0x68 })
+    }
     @Test fun deviceDrivenSequenceAndAckAreNotAcknowledged() = runTest {
         val wire = FakeWire()
         val session = SonySession(wire, backgroundScope, 100)
@@ -122,6 +146,50 @@ class ProtocolTest {
         assertFailsWith<IllegalStateException> { protocol.setDsee(true) }
         assertEquals(false, protocol.state.value.dsee)
         assertEquals(1, wire.sent.count { it.payload.contentEquals(bytes(0xe8, 1, 1)) })
+        protocol.session.close()
+    }
+    @Test fun missingAckWithMatchingReadbackConfirmsWithoutReplayingSet() = runTest {
+        val wire = FakeWire().apply { acknowledgeWrites = false }
+        val protocol = SonyProtocol(SonySession(wire, backgroundScope, 30), Profile.named("WH-1000XM6")!!)
+        protocol.initialize(setOf(Feature.NOISE), includeMetadata = false, includePresets = false)
+        protocol.setNoise(NoiseMode.ANC)
+        assertEquals(NoiseMode.ANC, protocol.state.value.noise?.mode)
+        assertEquals(1, wire.sent.count { it.payload.firstOrNull()?.u() == 0x68 })
+        protocol.session.close()
+    }
+    @Test fun missingAckAndReadbackIsUnknownWithoutReplayingSet() = runTest {
+        val wire = FakeWire().apply { acknowledgeWrites = false }
+        val protocol = SonyProtocol(SonySession(wire, backgroundScope, 20), Profile.named("WH-1000XM6")!!)
+        protocol.initialize(setOf(Feature.NOISE), includeMetadata = false, includePresets = false)
+        wire.dropNoiseReads = true
+        val error = assertFailsWith<ProtocolOperationException> { protocol.setNoise(NoiseMode.ANC) }
+        assertEquals(ChangeOutcome.UNKNOWN, error.outcome)
+        assertEquals(1, wire.sent.count { it.payload.firstOrNull()?.u() == 0x68 })
+        protocol.session.close()
+    }
+    @Test fun advertisedUnreadableListeningEffectNeverLooksStandardOrAllowsEq() = runTest {
+        val wire = FakeWire().apply { responses.remove("e609") }
+        val protocol = SonyProtocol(SonySession(wire, backgroundScope, 20), Profile.named("WH-1000XM6")!!)
+        protocol.initialize(includeMetadata = false, includePresets = false)
+        assertNull(protocol.state.value.listeningMode)
+        assertFalse(protocol.state.value.listeningAvailable)
+        assertFailsWith<IllegalArgumentException> { protocol.setListening(ListeningMode.CINEMA) }
+        assertFailsWith<IllegalStateException> {
+            protocol.setEqualizer(protocol.state.value.equalizer!!.copy(bands = List(10) { 0 }))
+        }
+        assertTrue(wire.sent.none { it.type == Framing.DATA && it.payload.firstOrNull()?.u() == 0xe8 })
+        protocol.session.close()
+    }
+    @Test fun unreadableCinemaAlsoBlocksStandardAndEq() = runTest {
+        val wire = FakeWire().apply { responses.remove("e604") }
+        val protocol = SonyProtocol(SonySession(wire, backgroundScope, 20), Profile.named("WH-1000XM6")!!)
+        protocol.initialize(includeMetadata = false, includePresets = false)
+        assertNull(protocol.state.value.listeningMode)
+        assertFalse(protocol.state.value.listeningAvailable)
+        assertFailsWith<IllegalStateException> {
+            protocol.setEqualizer(protocol.state.value.equalizer!!.copy(bands = List(10) { 0 }))
+        }
+        assertTrue(wire.sent.none { it.type == Framing.DATA && it.payload.firstOrNull()?.u() == 0xe8 })
         protocol.session.close()
     }
     @Test fun supportedListeningModesConfirmReadbackAndLockEq() = runTest {
@@ -182,6 +250,7 @@ class ProtocolTest {
         protocol.initialize()
         assertEquals(76, protocol.state.value.battery?.main)
         assertNotNull(protocol.state.value.equalizer)
+        assertEquals(emptySet(), protocol.state.value.listeningFeatures)
         assertEquals(false, protocol.state.value.speak)
         assertTrue(wire.sent.filter { it.type == 12 }.none { it.payload[0].u() in listOf(0, 6, 0x22, 0x26, 0xe6) })
         protocol.session.close()
@@ -192,6 +261,28 @@ class ProtocolTest {
         assertFailsWith<TimeoutCancellationException> { session.send(bytes(0xe8, 1, 1)) }
         assertEquals(1, wire.sent.count { it.payload.contentEquals(bytes(0xe8, 1, 1)) })
         session.close()
+    }
+    @Test fun missingOptionalFirmwareDoesNotDelayNoiseReadiness() = runTest {
+        val wire = FakeWire().apply { responses.remove("0402") }
+        val protocol = SonyProtocol(SonySession(wire, backgroundScope, 2000), Profile.named("WH-1000XM6")!!)
+        protocol.initialize(setOf(Feature.NOISE), includeMetadata = false, includePresets = false)
+        assertNotNull(protocol.state.value.noise)
+        assertTrue(wire.sent.none { it.payload.contentEquals(bytes(4, 2)) })
+        protocol.session.close()
+    }
+    @Test fun timingHookReportsMonotonicControlPhasesWithoutPayloads() = runTest {
+        val events=mutableListOf<Pair<ControlStage,Long>>()
+        val timing=ControlTiming { stage,nanos -> events+=stage to nanos }
+        val wire=FakeWire()
+        val protocol=SonyProtocol(SonySession(wire,backgroundScope,30),Profile.named("WH-1000XM6")!!,timing=timing)
+        protocol.initialize(setOf(Feature.NOISE),includeMetadata=false,includePresets=false)
+        protocol.setNoise(NoiseMode.ANC)
+        assertTrue(events.any { it.first==ControlStage.HANDSHAKE })
+        assertTrue(events.any { it.first==ControlStage.FEATURE_GET })
+        assertTrue(events.any { it.first==ControlStage.SET_ACK })
+        assertTrue(events.any { it.first==ControlStage.READBACK })
+        assertTrue(events.all { it.second>=0 })
+        protocol.session.close()
     }
     @Test fun autoPowerOffPreservesTimerAndRestrictsOptions() = runTest {
         val wire = FakeWire().apply {
@@ -207,6 +298,42 @@ class ProtocolTest {
         assertTrue(wire.sent.any { it.payload.contentEquals(bytes(0x28, 5, 0x10, 1)) })
         protocol.session.close()
     }
+    @Test fun xm6PresetOnlyResponseKeepsOptionsButCannotWriteUnknownBands() = runTest {
+        val wire = FakeWire().apply {
+            responses["0600"] = bytes(7, 0, 1, 0x50, 0)
+            responses["5600"] = bytes(0x57, 0, 0, 0)
+        }
+        val protocol = SonyProtocol(SonySession(wire, backgroundScope, 30), Profile.named("WH-1000XM6")!!)
+        protocol.initialize()
+        val state = protocol.state.value
+        assertTrue(state.equalizer!!.bands.isEmpty())
+        assertEquals(listOf("Off", "Heavy", "Clear", "Hard", "Soft", "Custom"), state.presets.map { it.name })
+        assertTrue(wire.sent.none { it.payload.key() == "5604" })
+        assertFailsWith<IllegalStateException> { protocol.setPreset(0xa0) }
+        assertFailsWith<IllegalStateException> { protocol.setEqualizer(Equalizer(0xa0, List(10) { 0 }, true)) }
+        assertTrue(wire.sent.none { it.payload.firstOrNull()?.u() == 0x58 })
+        wire.responses["5600"] = bytes(0x57, 0, 0x31, 10) + ByteArray(10) { 6 }
+        protocol.setPreset(0x31)
+        assertEquals(10,protocol.state.value.equalizer!!.bands.size)
+        assertEquals(1,wire.sent.count { it.payload.key() == "58003100" })
+        protocol.session.close()
+    }
+
+    @Test fun xm6ExplicitRecoveryReadsEqWithoutTrustingAnIncompleteBitmap() = runTest {
+        val wire = FakeWire().apply {
+            responses["0600"] = bytes(7, 0, 1, 0x20, 0)
+            responses["500401"] = bytes(0x51, 4, 10, 13, 2, 0, 0, 0x30, 0)
+        }
+        val protocol = SonyProtocol(SonySession(wire, backgroundScope, 30), Profile.named("WH-1000XM6")!!)
+        protocol.initialize()
+        assertNull(protocol.state.value.equalizer)
+        protocol.refreshEqualizer()
+        assertEquals(10,protocol.state.value.equalizer!!.bands.size)
+        assertEquals(listOf("Off","Heavy"), protocol.state.value.presets.map { it.name })
+        assertTrue(wire.sent.none { it.payload.firstOrNull()?.u() == 0x58 })
+        protocol.session.close()
+    }
+
     @Test fun xm6CanUseTenBandLayoutOnAlternateEqSubtype() = runTest {
         val wire = FakeWire().apply {
             responses.remove("5604")
@@ -227,6 +354,19 @@ class ProtocolTest {
         assertEquals(NoiseMode.ANC, protocol.state.value.noise?.mode)
         protocol.session.close()
     }
+    @Test fun cancellingReadbackLeavesMutationMarkedUncertain() = runTest {
+        val wire=FakeWire()
+        val protocol=SonyProtocol(SonySession(wire,backgroundScope,2000),Profile.named("WH-1000XM6")!!)
+        protocol.initialize()
+        wire.stallNoiseReads=true
+        val change=launch { runCatching { protocol.setNoise(NoiseMode.ANC) } }
+        runCurrent()
+        wire.noiseReadStarted.await()
+        change.cancelAndJoin()
+        assertTrue(protocol.mutationPendingConfirmation)
+        assertEquals(1,wire.sent.count { it.payload.firstOrNull()?.u()==0x68 })
+        protocol.session.close()
+    }
 }
 
 private fun hex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
@@ -236,6 +376,12 @@ private class FakeWire(val automatic: Boolean = true) : ByteTransport {
     val sent = mutableListOf<Frame>()
     var acceptWrites = true
     var acknowledgeWrites = true
+    var stallAckWrites = false
+    var dropNoiseReads = false
+    var stallNoiseSetWrites = false
+    var stallNoiseReads = false
+    val noiseReadStarted = CompletableDeferred<Unit>()
+    var closed = false
     var noise = bytes(0x67, 0x19, 1, 1, 0, 0, 0, 0, 0)
     val responses = mutableMapOf(
         "0000" to bytes(1, 0, 0, 0, 2, 0, 0, 1),
@@ -253,14 +399,23 @@ private class FakeWire(val automatic: Boolean = true) : ByteTransport {
     override suspend fun write(bytes: ByteArray) {
         val frame = Framing.decode(bytes)
         sent += frame
+        if (frame.type == Framing.ACK && stallAckWrites) {
+            kotlinx.coroutines.awaitCancellation()
+        }
         if (!automatic || frame.type == 1) return
         if (acknowledgeWrites) inject(Frame(1, 1 - frame.sequence, byteArrayOf()))
         val p = frame.payload
+        if (stallNoiseSetWrites && frame.type == Framing.DATA && p.firstOrNull()?.u() == 0x68)
+            kotlinx.coroutines.awaitCancellation()
         if (p[0].u() == 0x68 && acceptWrites) noise = p.copyOf().let { bytes(0x67, 0x19, 1, it[3].u(), it[4].u(), it[5].u(), if (it[4].u() == 1) it[6].u() else 0, 0, 0) }
         if (p[0].u() == 0xe8 && acceptWrites) responses["e6%02x".format(p[1].u())] = p.copyOf().apply { this[0] = 0xe7.toByte() }
         if (p[0].u() == 0x28 && acceptWrites) responses["2605"] = p.copyOf().apply { this[0] = 0x27 }
-        val reply = if (p.key() == "6619") noise else responses[p.key()]
+        if (p.key() == "6619" && stallNoiseReads) {
+            noiseReadStarted.complete(Unit)
+            kotlinx.coroutines.awaitCancellation()
+        }
+        val reply = if (p.key() == "6619") noise.takeUnless { dropNoiseReads } else responses[p.key()]
         if (reply != null) inject(Frame(12, frame.sequence, reply))
     }
-    override fun close() { incoming.close() }
+    override fun close() { closed = true; incoming.close() }
 }

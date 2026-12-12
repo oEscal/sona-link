@@ -1,4 +1,4 @@
-<wearwidget-provider description="@string/listening_description" icon="@drawable/ic_headphones" label="@string/listening_widget" preferredType="SMALL">
+<wearwidget-provider description="@string/listening_description" icon="@drawable/ic_headphones" label="@string/listening_widget" preferredType="LARGE">
     <container type="SMALL" previewImage="@drawable/widget_listening_small"/>
     <container type="LARGE" previewImage="@drawable/widget_listening_large"/>
 </wearwidget-provider>

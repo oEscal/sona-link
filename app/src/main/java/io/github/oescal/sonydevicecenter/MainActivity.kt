@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val controller get() = (application as SonyApplication).controller
     private val section = MutableStateFlow("")
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         lifecycleScope.launch { controller.onVisible() }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,19 +55,23 @@ class MainActivity : ComponentActivity() {
     }
     private fun handle(action: UiAction) {
         when (action) {
-            UiAction.Permission -> permission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            UiAction.Permission -> permission.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
             UiAction.BluetoothSettings -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             is UiAction.AddTile -> addTile(action.toggle)
             else -> lifecycleScope.launch {
                 when (action) {
                     UiAction.Connect -> controller.connect()
+                    UiAction.PowerOff -> controller.powerOff()
+                    is UiAction.Pairing -> controller.pairing(action.enabled)
                     UiAction.Disconnect -> controller.disconnect()
+                    UiAction.Cancel -> controller.cancelPending()
                     UiAction.Refresh -> controller.refresh()
+                    UiAction.ReadEqualizer -> controller.readEqualizer()
                     UiAction.DismissError -> controller.clearError()
                     is UiAction.Select -> controller.connect(action.device)
                     is UiAction.Noise -> controller.noise(action.mode, action.level)
                     is UiAction.Listening -> controller.listening(action.mode, action.room)
-                    is UiAction.Eq -> controller.equalizer(action.value)
+                    is UiAction.Eq -> controller.equalizer(action.value, action.band)
                     is UiAction.Preset -> controller.preset(action.id)
                     is UiAction.Dsee -> controller.dsee(action.enabled)
                     is UiAction.Speak -> controller.speak(action.enabled)

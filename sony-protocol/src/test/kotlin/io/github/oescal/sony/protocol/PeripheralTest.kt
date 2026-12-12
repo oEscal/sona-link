@@ -31,6 +31,42 @@ class PeripheralTest {
             assertFailsWith<IllegalArgumentException> { PeripheralCommands().decode(invalid) }
         }
     }
+    @Test fun powerRequiresAdvertisementAndAnAckDoesNotConfirmShutdown() = runTest {
+        for (supported in listOf(false, true)) {
+            val wire = PeripheralWire().apply { power = supported }
+            val protocol = wire.protocol(backgroundScope)
+            protocol.initialize()
+            if (supported) {
+                val error = assertFailsWith<ProtocolOperationException> { protocol.powerOff() }
+                assertEquals(ChangeOutcome.UNKNOWN, error.outcome)
+            } else assertFailsWith<IllegalArgumentException> { protocol.powerOff() }
+            val writes = wire.sent.filter { it.type == 12 && it.payload[0].u() == 0x24 }
+            assertEquals(if (supported) 1 else 0, writes.size)
+            if (supported) assertContentEquals(bytes(0x24, 3, 1), writes.single().payload)
+            protocol.session.close()
+        }
+    }
+
+    @Test fun pairingPreflightAndReadbackOnTableTwoOnly() = runTest {
+        val wire = PeripheralWire()
+        val protocol = wire.protocol(backgroundScope)
+        protocol.initialize()
+        wire.pairingDisabled = true
+        assertFails { protocol.setPairing(true) }
+        wire.pairingDisabled = false
+        protocol.setPairing(true)
+        assertEquals(true, protocol.state.value.pairing)
+        protocol.setPairing(true)
+        wire.ignoreWrites = true
+        assertFailsWith<ProtocolOperationException> { protocol.setPairing(false) }
+        assertEquals(true, protocol.state.value.pairing)
+        val writes = wire.sent.filter { it.type == 14 && it.payload[0].u() == 0x34 }
+        assertEquals(2, writes.size)
+        assertContentEquals(bytes(0x34, 2, 1, 0), writes[0].payload)
+        assertContentEquals(bytes(0x34, 2, 0, 0), writes[1].payload)
+        protocol.session.close()
+    }
+
     @Test fun table2IsNeverProbedWithoutHandshakeSupport() = runTest {
         val wire = PeripheralWire(table2 = false)
         val protocol = wire.protocol(backgroundScope)
@@ -153,6 +189,9 @@ private fun listPayload(hosts: List<ConnectedHost>, playback: Int, type: Int = 2
 private class PeripheralWire(private val table2: Boolean = true, private val automatic: Boolean = true) : ByteTransport {
     private val incoming = Channel<ByteArray>(Channel.UNLIMITED)
     val sent = mutableListOf<Frame>()
+    var power = false
+    var pairingDisabled = false
+    private var pairing = 0
     var refuse = false
     var call = false
     var inProgress = false
@@ -174,11 +213,13 @@ private class PeripheralWire(private val table2: Boolean = true, private val aut
         val p = frame.payload
         val reply = if (frame.type == 12) when (p[0].u()) {
             0 -> bytes(1, 0, 0, 0, 2, 0, 0, if (table2) 0 else 1)
-            6 -> bytes(7, 0, 1, 0x20, 0)
+            6 -> if (power) bytes(7, 0, 2, 0x20, 0, 0x23, 0) else bytes(7, 0, 1, 0x20, 0)
             4 -> bytes(5, p[1].u(), 0)
             0x22 -> bytes(0x23, 0, 82, 0)
             else -> null
         } else when (p[0].u()) {
+            0x32 -> bytes(0x33, p[1].u(), pairing, if (pairingDisabled) 1 else 0)
+            0x34 -> { if (!ignoreWrites) pairing = p[2].u(); null }
             0x36 -> if (classic && p[1].u() != 0) null else {
                 pendingChange?.let { (address, connected) ->
                     if (settleAfterReads-- <= 0) {

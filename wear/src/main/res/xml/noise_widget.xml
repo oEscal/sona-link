@@ -1,4 +1,4 @@
-<wearwidget-provider description="@string/noise_description" icon="@drawable/ic_headphones" label="@string/noise_widget" preferredType="SMALL">
+<wearwidget-provider description="@string/noise_description" icon="@drawable/ic_headphones" label="@string/noise_widget" preferredType="LARGE">
     <container type="SMALL" previewImage="@drawable/widget_noise_small"/>
     <container type="LARGE" previewImage="@drawable/widget_noise_large"/>
 </wearwidget-provider>

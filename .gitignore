@@ -43,3 +43,5 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+install.sh

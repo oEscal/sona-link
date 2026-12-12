@@ -65,21 +65,41 @@ data class HeadphoneState(
     val autoOffOptions: List<AutoPowerOff> = emptyList(),
     val bgm: Boolean? = null, val cinema: Boolean? = null, val room: Room = Room.LIVING_ROOM,
     val hosts: List<ConnectedHost>? = null,
-    val unavailable: Map<Feature, String> = emptyMap()
+    val unavailable: Map<Feature, String> = emptyMap(),
+    /** Features that the device advertised (or that must be treated as possible when discovery failed). */
+    val listeningFeatures: Set<Feature>? = null,
+    /** Wall-clock time of the last valid device value, independent of UI or publication updates. */
+    val observedAt: Long = 0,
+    val batteryObservedAt: Long = 0,
+    val noiseObservedAt: Long = 0,
+    val listeningObservedAt: Long = 0,
+    val devicesObservedAt: Long = 0,
+    val powerOffSupported: Boolean = false, val pairing: Boolean? = null
 ) {
+    private val requiredListeningFeatures: Set<Feature>
+        get() = listeningFeatures ?: buildSet {
+            if (bgm != null || Feature.BGM in unavailable) add(Feature.BGM)
+            if (cinema != null || Feature.CINEMA in unavailable) add(Feature.CINEMA)
+        }
     val listeningMode: ListeningMode? get() = when {
+        requiredListeningFeatures.isEmpty() -> null
+        requiredListeningFeatures.any { it in unavailable || when (it) {
+            Feature.BGM -> bgm == null
+            Feature.CINEMA -> cinema == null
+            else -> true
+        } } -> null
+        bgm == true && cinema == true -> null
         bgm == true -> ListeningMode.BACKGROUND
         cinema == true -> ListeningMode.CINEMA
-        bgm != null || cinema != null -> ListeningMode.STANDARD
-        else -> null
+        else -> ListeningMode.STANDARD
     }
     val listeningModes: List<ListeningMode> get() = buildList {
-        if (bgm != null || cinema != null) add(ListeningMode.STANDARD)
-        if (bgm != null) add(ListeningMode.BACKGROUND)
-        if (cinema != null) add(ListeningMode.CINEMA)
+        val features = requiredListeningFeatures
+        if (features.isNotEmpty()) add(ListeningMode.STANDARD)
+        if (Feature.BGM in features) add(ListeningMode.BACKGROUND)
+        if (Feature.CINEMA in features) add(ListeningMode.CINEMA)
     }
-    val listeningAvailable: Boolean get() = listeningMode != null &&
-        (bgm == null || Feature.BGM !in unavailable) && (cinema == null || Feature.CINEMA !in unavailable)
+    val listeningAvailable: Boolean get() = listeningMode != null
 }
 
 internal fun bytes(vararg values: Int): ByteArray = values.map(Int::toByte).toByteArray()

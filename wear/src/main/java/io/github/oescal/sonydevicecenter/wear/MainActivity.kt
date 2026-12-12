@@ -5,6 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import io.github.oescal.sony.wear.*
 class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf("home")
@@ -15,15 +20,20 @@ class MainActivity : ComponentActivity() {
         screen=intent.getStringExtra("screen") ?: "home"
         opening++
     }
-    override fun onResume() {
-        super.onResume()
-        val repository=(application as WearApplication).repository
-        launchRequest(this,repository.command(Action.REFRESH))
-    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         screen=intent.getStringExtra("screen") ?: "home"
         val repository=(application as WearApplication).repository
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var interval = 2_000L
+                while (true) {
+                    repository.refreshReachability()
+                    delay(if (repository.state.value.reachable) 30_000L else interval)
+                    interval = (interval * 2).coerceAtMost(30_000L)
+                }
+            }
+        }
         setContent {
             val state by repository.state.collectAsStateWithLifecycle()
             key(opening) {

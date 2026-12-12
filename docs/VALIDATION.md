@@ -1,112 +1,170 @@
-# Local validation — 2026-12-11
+# Local validation — 2026-12-12
 
-Version 0.1.0; phone and watch package `io.github.oescal.sonydevicecenter`.
-Results describe this local working tree, not a published release.
+Version 0.1.0 uses package `io.github.oescal.sonydevicecenter` on phone and watch.
+These checks cover the current worktree. The signed files in dist/ predate
+the latest changes. The new release APKs are unsigned. Neither device was updated.
 
 ## Automated checks
 
 | Check | Result |
 | --- | --- |
-| Sony protocol JVM tests | 33 passed |
-| Wear shared codec/transition tests | 4 passed |
-| Phone controller tests | 16 passed |
-| Phone bridge/receipt tests | 4 passed |
-| Phone tile presentation tests | 4 passed |
-| Native phone UI/gallery renders | 10 passed |
-| Watch repository/lifecycle tests | 4 passed |
-| Native watch UI/widget renders | 16 passed |
-| Release tooling tests | 9 passed |
-| Total | **100 tests passed** |
-| Phone/watch debug and release lint | Passed |
+| Sony protocol JVM tests | 46 passed |
+| Wear shared contract tests | 8 passed |
+| Phone controller, bridge, tiles and UI tests | 92 passed |
+| Watch repository, service admission and renders | 45 passed |
+| Release tooling tests | 10 passed |
+| Total | **201 passed, 0 failed** |
+| Phone/watch debug and release lint | Passed; all four reports have 0 issues |
 | Phone/watch debug APKs | Built |
-| Phone/watch unsigned release APKs | Built |
+| Phone/watch R8-shrunk release APKs | Built unsigned in the module output directories |
+| Phone Wear OS discovery | Verified `array/android_wear_capabilities` contains `sony_phone_v1` in the optimized phone APK |
 | Phone/watch instrumentation APKs | Compiled; not executed |
-| Gallery | 13 PNGs, clickable links, alt text and captions checked |
-| Widget picker images | Six actual renderer previews bundled as drawable resources |
+| Native test renders | 19 phone and 23 watch/widget PNGs |
+| Gallery | 16 PNGs, links, alt text and widget resource copies checked |
 | Source whitespace | `git diff --check` passed |
 
-Run the full suite with JDK 21, SDK 37.1 and Build Tools 37.0.0:
+The current build and visual checks use the project wrapper and local SDK.
 
-```sh
-./build.sh --console=plain --max-workers=2
+~~~sh
+./build.sh --continue --console=plain --max-workers=2
+python3 tools/update_screenshots.py
 python3 tools/update_screenshots.py --check
-```
+git diff --check
+~~~
 
-The full build passed; subsequent widget contrast/accessibility edits were checked
-with the watch tests, both watch lint variants and both APK variants again.
+## Follow-up device controls and watch UI
+
+| Change | Files | Local evidence | Physical check |
+| --- | --- | --- | --- |
+| Watch progress and clock warnings | Contract.kt, PhoneWearBridge.kt, WearRepository.kt, WatchApp.kt, HeadphoneWidgets.kt | A simulated lost reply completes through a matching receipt. Unrelated receipts cannot confirm a tap. Progress expires across multiple revisions. Rendered saved ANC and pending Ambient with icons. | Test paired delivery, temporary socket closure and launcher caching on both widget sizes. |
+| Quiet phone recovery | HeadphoneController.kt, SonyProtocol.kt, SonySession.kt, DeviceCenterScreen.kt, HeadphoneTiles.kt, HeadphoneControllerTest.kt, UiRenderTest.kt | Simulated a missed ANC or Cinema GET, a silent Cinema feature, Bluetooth closure after a write and failed reconnection. A single missed response recovered on the same connection in under one second of virtual time. A replacement session only reads settings. The original watch result stays UNKNOWN. The quiet-reconnect render keeps both sections open. | Alternate modes on XM6 without leaving the phone app. Check the real delay, fresh selection and recovery after a failed reconnect. |
+| Round watch widgets | HeadphoneWidgets.kt, widget provider XML, WatchRenderTest.kt, picker and gallery images | Rendered round mode buttons, both active states, pending and offline states, a long device name and compact alternatives. | Check the physical bezel, shortcut taps, text scaling and picker sizes. |
+| ANC and Cinema indicators | HeadphoneTiles.kt, TilePresentation.kt, HeadphoneController.kt, AndroidBluetooth.kt, Contract.kt, PhoneWearBridge.kt, HeadphoneWidgets.kt, WearRepository.kt | Four tile listeners share one mode read. Test notifications turn ANC off while Cinema remains active. A passive watch request captures both readings before teardown. Widget renders show both selections. | Compare actual shade and watch refresh timing after external changes. Verify the app leaves intentionally disconnected headphones alone. |
+| Cinema feedback | SonyProtocol.kt, SonySession.kt, HeadphoneController.kt, TilePresentation.kt | With Background Music already off and the final ACK dropped, the simulated tile sends one SET and reaches matching readback within 250 ms of virtual time. Active color can appear before persistence. | Measure audio and actual Android tile color separately. |
+| Shutdown and discovery | Models.kt, PeripheralCommands.kt, SonyProtocol.kt, phone MainActivity.kt and DeviceCenterScreen.kt | Fixtures check the V2 function gate, user shutdown bytes, unconfirmed shutdown, pairing status preflight, readback and failed confirmation. Both phone dialogs require confirmation. | Verify shutdown, discoverability, pairing timeout and exit on XM6. |
+| Host disconnect and retained cards | PreferencesStore.kt, HeadphoneController.kt, DisplayReadings.kt, DeviceCenterScreen.kt, PhoneWearBridge.kt | A dropped host connection produces a single disconnect write. Automatic reads stay paused. A separate unexpected drop recovers via GETs. Missing groups keep their previous values and stay marked as saved. | Distinguish phone redial from independent reconnects by a laptop or headset. |
+| Watch widgets and reachability | HeadphoneWidgets.kt, WearRepository.kt, watch MainActivity.kt, build.sh, test_release_checks.py | The old optimized mapping merged the three widget implementations. The new build checks for three unique class identities. A delayed phone route, failed delivery and stale pending state are covered. | Update over an existing paired install and test each widget and size. |
+| Visual controls and refresh | DeviceCenterScreen.kt, ic_power.xml, both ChargeIcon.kt files, WatchApp.kt, UiRenderTest.kt, WatchRenderTest.kt | Native fixture renders show charge levels and selected states. Pull gestures dispatch one refresh per app. | Verify rotary, round-screen edges, swipe-back and TalkBack. |
+
+The protocol reference for the new controls is SonyHeadphonesClient
+[Table 1](https://github.com/mos9527/SonyHeadphonesClient/blob/master/src/ProtocolV2T1.h)
+and [Table 2](https://github.com/mos9527/SonyHeadphonesClient/blob/master/src/ProtocolV2T2.h).
+Wire fixtures do not establish firmware support.
+
+The follow-up audit added permanent tests for cases missed by the first 125
+tests. Six new tests failed before the production fixes. They covered a tap
+during a native firmware write, a valid connection transition, cold listening
+and host snapshots, retaining other readings when the host list becomes empty,
+and an out-of-order burst on the watch.
+
+The Bluetooth fake closes on cancelled writes. In virtual time, a noise action
+waited for the remaining 30 ms of the simulated write, skipped the missing
+firmware response, and sent one SET. A separate test starts a new operation at
+gate release and checks that its rejection cannot change the prior UNKNOWN
+reply. The bridge test confirms a cold Cinema command, stalls publication and
+checks the durable receipt after recreating the bridge.
+
+## December 12 fixes
+
+| Report | Implementation | Checks |
+| --- | --- | --- |
+| Tiles stayed disabled after a tap | `AndroidManifest.xml`, `SonyApplication.kt`, `HeadphoneTiles.kt`, `TilePresentation.kt` | Standard listening follows the visible shade. Four simulated Cinema and ANC taps in both orders reopen temporary sessions. Busy and missing readings stay tappable. Unsupported features remain disabled. |
+| WH-1000XM6 EQ missing | `Commands.kt`, `SonyProtocol.kt`, `HeadphoneController.kt`, phone `MainActivity.kt` and `DeviceCenterScreen.kt` | Exercised both query layouts, preset-only replies, catalogue selection, fallback options and explicit GET recovery. Unknown curves cannot authorize Custom writes. |
+| Cards too cluttered | `DeviceCenterScreen.kt`, `UiRenderTest.kt`, phone gallery | Tested independent disclosures, current summaries, pending status, entry to device details and EQ controls, narrow screens and slider drags. |
+| Watch could not find the phone | `sony_wear_keep.xml`, `WearRepository.kt`, watch `MainActivity.kt`, `build.sh`, `test_release_checks.py` | Compared installed and rebuilt resource tables. Tested foreground capability recovery without dispatching a headset command. A missing capability blocks release export. |
+
+## Additional regression checks
+
+The next review reproduced four failures with temporary tests. All five
+diagnostic cases now pass, including the full-discovery comparison. Permanent
+tests also cover scoped watch reads and navigation.
+
+| Finding | Changed implementation | Local evidence | Hardware follow-up |
+| --- | --- | --- | --- |
+| Refresh confirmation | `SonyProtocol.kt`, `HeadphoneController.kt`, `PhoneWearBridge.kt`, `WearRepository.kt` | Dropped every warm reply and one cold feature. Failed reads no longer confirm. Partial readings retain the last complete saved listening mode and its timestamp. | Interrupt real refreshes and check messages and saved ages. |
+| Unfamiliar model | `SonyProtocol.kt` | A V2 service with an unrecognized model and a capability bitmap supplies ANC on both discovery paths. Without a bitmap the fake receives no noise GET or SET. | Test an unfamiliar model advertising a recognized Sony service. |
+| Slider rollback | `MainActivity.kt` (phone), `HeadphoneController.kt`, `DeviceCenterScreen.kt` | Ambient and EQ roll back without an intermediate pending frame. A competing adjustment cannot replace an admitted one. Cancellation clears the target. | Try rapid adjustments, backgrounding and disconnection on a phone. |
+| Repeated firmware GET | `SonyProtocol.kt` | An unsolicited noise notification during enrichment changes the mode and leaves the firmware GET count at one. | Trace setup while using the headset's physical controls. |
+| Watch navigation | `WatchApp.kt`, `WearRepository.kt`, `Contract.kt`, `HeadphoneController.kt` | Tested cold and warm scopes, immediate taps, fresh re-entry, legacy refresh decoding and manual cooldown bypass. No background reconnect read. | Measure watch RPC count and tap latency on a paired phone and watch. |
+
+The app waits 400 ms before starting an automatic detail read to allow a quick
+tap to take priority. It uses a 30-second per-feature freshness window. Both
+are UI scheduling choices. A mutation still needs its own precondition checks.
+Once a scoped request has started, Bluetooth work stays serialized. Concurrent
+commands are never queued for replay.
+
+## Visual review
+
+Native Compose/Glance renders were inspected before updating the gallery. The
+review covered connected phone controls in light and dark themes, device details,
+host rows, five- and ten-band EQ editors, pending and large-font states, watch noise
+and device screens, and small/large round and squircle widgets. The 320 dp phone
+fixtures include Bluetooth off, a long host name and both EQ layouts at enlarged
+font sizes. Interaction tests cover slider state during an external update,
+rejection and uncertainty, switching targets, releasing at the same value,
+and using Refresh in a scrolled error message. Watch screens show the age of
+recent readings while widgets use a compact absolute date.
+The gallery checker validated all 16 clickable entries and that all six widget
+picker images match their source renders. The Quick Settings gallery image is a
+presentation preview using production tile-state logic, not Android System UI;
+see [gallery provenance](../screenshots/README.md).
+
+## Release optimization evaluation (O01)
+
+Both release variants enable R8 and resource shrinking. The original O01
+comparison below measured the same sources with both options off and on
+before the follow-up audit fixes.
+
+| APK | Unminified, unshrunk | R8 and resource shrinking | Size reduction |
+| --- | ---: | ---: | ---: |
+| Phone | 29,202,078 bytes | 2,840,511 bytes | 90.27% |
+| Watch | 46,751,541 bytes | 3,146,290 bytes | 93.27% |
+
+The earlier December 12 signed APKs were 2,865,235 bytes for the phone and 3,174,962
+bytes for the watch. Those artifacts predate the current worktree.
+At the earlier check both had one valid signer matching the certificate previously observed on
+the phone and watch. Gradle reported deprecated features that need attention
+before upgrading to Gradle 10. Size changes alone do not measure startup,
+frame time or Bluetooth latency.
 
 ## What the tests establish
 
-Protocol fixtures cover literal V1/V2 frames, checksums, fragmented/corrupt input,
-ACKs, reply matching, model boundaries, XM6 EQ units, ambient preservation,
-listening-mode ordering and alternate BGM subtypes, rejected writes and Table 2
-host-slot/playback behavior.
+Protocol fixtures cover V1/V2 frames, checksums, fragmented/corrupt input, ACK
+write stalls, terminal transport failures, missing ACKs, confirmed/missing
+readback, no mutation replay, supported-versus-unknown listening effects, and
+targeted cold feature reads. Controller and bridge tests cover delayed optional
+enrichment, cold/warm watch operations, readback outcomes, stale session
+snapshots, durable duplicate receipts, bounded receipt history, and publication
+independent of the RPC result. Watch tests cover asynchronous cache ingestion,
+revision ordering, request contention/admission, offline saved state, and
+native control/widget renders.
 
-Controller/bridge tests cover cold watch requests, confirmed-state capture before
-temporary session closure, stale widget preconditions, changed targets, shared
-phone/tile/watch contention, denied/revoked access, Bluetooth off, unavailable
-headphones, timeouts, unsupported controls and durable duplicate-request handling.
-An unfinished receipt returns Unknown and never repeats a mutation.
-
-Watch tests cover saved cache after process recreation, offline mutations without
-a queue, refresh after reconnection, uncertain writes without replay, contention,
-timeouts, stale snapshot rejection and phone access denial. UI tests exercise
-mode actions, ambient preview/Apply, host switches, rooms, disabled controls and
-large text. Remote Compose previews cover all six size/area combinations plus
-round and squircle containers and offline/pending states.
-
-Native phone captures use Robolectric API 35. Watch control captures use Wear
-Compose on API 35 with small/large round configurations. Widget previews use the
-actual Glance Wear/Remote Compose preview renderer and its official container
-parameters. The Quick Settings gallery image is a **presentation preview using
-production tile-state logic**, not Android System UI. See
-[gallery provenance](../screenshots/README.md).
-
-Build stack: JDK 21, Gradle 9.9.4, AGP 9.5.3, bundled Kotlin 2.2.10, Compose BOM
-2026.12.00, phone Material 3 1.5.0, Wear Compose Material 3 1.7.2, Glance Wear
-1.0.0-alpha24, Remote Compose alpha25 and Wear Remote Material3 alpha17.
-
-## APKs and release tooling
-
-Fresh debug builds:
-
-- `app/build/outputs/apk/debug/app-debug.apk` — minimum API 31, target API 37.
-- `wear/build/outputs/apk/debug/wear-debug.apk` — minimum API 30, target API 37.
-
-Both APKs have the same application ID, version and debug signing certificate.
-The GPL license, third-party notices and Nullpoint license/notice are bundled in
-both applications. The watch has no direct Bluetooth permission.
-
-Release tooling tests exercise both APK exports, matching certificate pinning,
-a mismatched watch signer, missing watch output, build/signature failures, stale
-outputs, file/base64 keystores, temporary-file cleanup and paths containing spaces.
-The production release command exports both APKs only after both pass the same
-certificate check, with two signing reports and a checksum file covering both.
-
-No maintainer signing environment was configured for this run, so no current
-signed release pair was exported. Existing `dist/` artifacts were preserved.
-Use [the release instructions](RELEASING.md) to build the current pair with your
-existing release certificate. Earlier phone-only signing validation does not
-establish a current watch release.
+These are local fixture tests, not device tests. A successful ACK alone is never
+treated as confirmation; successful hardware changes require matching readback.
+Commands whose results remain uncertain are not replayed. Lint is not a
+dependency-vulnerability audit or penetration test.
 
 ## Device and transport checks still pending
 
-No ADB device was connected. No physical Pixel, watch or headset was tested.
-This environment has no `/dev/kvm`; no booted emulator was available.
+On December 12, read-only ADB inspection of a Pixel 9a and Pixel Watch 5
+confirmed the same app ID and signing certificate. The phone APK inspected
+then matched the earlier signed `dist/` copy byte for byte. Its resource table lacked
+`array/android_wear_capabilities`. Bluetooth permissions were granted. The
+phone had both tiles configured. The new build still needs the following hardware checks.
 
-- Paired Data Layer RPC/background delivery and actual WearableListenerService
-  binding/lifecycle remain unverified.
-- Wear OS 7 launcher rendering, renderer APK 1.6.1+ behavior, real widget taps,
-  foreground-service lifecycle and watch process termination remain unverified.
-- Pixel permission dialogs, Bluetooth lifecycle, lock-screen phone tiles,
-  disconnecting the controlling Pixel, rotary input, swipe-back and physical
-  TalkBack use require device acceptance.
-- WH-1000XM6 firmware, audible effects, Bluetooth writes, host connections,
-  playback selection and legacy-headset behavior remain hardware-unverified.
-- Instrumentation APKs were compiled only. CI configuration was updated locally;
-  no remote workflow run or publication was performed.
+- Actual secure RFCOMM connection and audible ANC/ambient/listening/EQ effects,
+  especially tap-to-SET and tap-to-readback latency across cold and warm runs.
+- Android Bluetooth permission dialogs, SCAN denied with CONNECT granted,
+  active discovery, adapter interruption, pairing loss and recovery.
+- Paired Wear Data Layer RPC/background binding, foreground-service lifetime,
+  phone/watch process death, duplicate delivery, and real widget taps.
+- Legacy WH-1000XM4/WF-1000XM4 controls, multipoint host changes, and competing
+  controllers.
+- Physical TalkBack, large font/rotary input, Wear OS launcher rendering, and
+  the real widget renderer/System UI surface.
 
-Record Pixel/watch model and OS versions, renderer version, XM6 firmware,
-certificate fingerprints and actual observations using
-[the hardware checklist](HARDWARE_TESTING.md). Builds, fixture tests, rendering,
-paired transport and headset acceptance are distinct results.
+Use the [hardware checklist](HARDWARE_TESTING.md) to record device/headset model,
+OS and firmware, Bluetooth mode, competing peers, and observed outcomes. Measure
+socket connect, primary-control readiness, tap-to-SET, SET-to-readback,
+watch-result latency, and audible effect separately; do not infer them from
+virtual clocks or screenshots.

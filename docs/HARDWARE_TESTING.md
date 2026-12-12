@@ -14,9 +14,20 @@ controllers before the baseline test. Pair using Android settings.
 3. Select Standard, Background Music and Cinema. Verify both audibly and with
    Sound Connect, opening the two controllers sequentially if they compete.
    Check My Room, Living Room and Café. Returning to Standard disables both effects.
+   Keep the app in the foreground and alternate ANC and Cinema. If audio changes
+   and a reply goes missing, check that the app reads the setting again and
+   reconnects only if necessary. A successful recovery should keep both cards
+   in place without a red warning or bottom message. Verify that no command
+   repeats, that the selected mode agrees with the headset and that the next
+   control works.
+   If reconnection also fails, restore range and pull down without leaving the
+   app. Compare the restored settings with the headset.
 4. In Standard, select every advertised EQ preset, then edit all ten bands at the
    limits and centre. Sound Connect should show −6, 0 and +6 dB as appropriate.
    Background Music/Cinema should lock editing without overwriting the curve.
+   Expand Equalizer and use Switch to Standard. If the card shows no curve,
+   test Read equalizer. Check the fallback presets against the headset and
+   confirm no band values appear before a valid read.
 5. Toggle DSEE Extreme and Speak-to-Chat; compare settings and actual behavior.
    Test Adaptive Volume only if advertised. Its absence is not an off value.
    Exercise each advertised auto-power-off option, including Never and When taken
@@ -27,6 +38,16 @@ controllers before the baseline test. Pair using Android settings.
    NC and Ambient must be mutually exclusive; tapping the active tile sets Off.
    Background Music and Cinema must be mutually exclusive; tapping the active
    tile restores Standard. Keep the saved ambient level and Background room.
+   With Device Center closed, alternate Cinema and Noise cancelling four
+   times. Close the shade during a request and reopen it. Both tiles should
+   remain tappable without opening the app. Repeat after a failed read.
+   Enable ANC and Cinema outside Device Center. Open Quick Settings with the
+   app closed, then open both watch widgets. Check that both indicators become
+   active without a tap. Switch ANC off on the headset while the shade stays
+   open. Cinema should remain active. Repeat with Cinema off and ANC on.
+   Record the delay until each surface updates, including cached watch widgets.
+   Repeat after a deliberate host disconnect. Simply viewing either surface
+   must not reconnect the headphones or send any SET.
 7. Rapidly tap app controls and all tiles. Only one operation should run at once.
    Turn off the headset mid-update, interrupt the link and reconnect. No old edit
    should replay, and a rejected write must not appear accepted.
@@ -65,13 +86,20 @@ remain separate from JVM tests, rendering and compilation:
    closed, open each watch screen and refresh. Confirm bound background RPC
    delivery and phone permission/Bluetooth-off messages. Revoke permission and
    recover from the phone. The watch must not request direct Bluetooth access.
+   Return to Noise within 30 seconds of a good reading and verify no automatic
+   RPC. After 30 seconds, reopen Noise and verify only noise is requested.
+   Tap ANC immediately on entry and check that the automatic read yields to
+   the tap. Compare reconnects on Home and on a stale detail screen. Interrupt
+   a manual refresh and verify that missing replies never show “Confirmed”.
+   Check that failed ambient and EQ adjustments return to the last reading.
 2. Test ANC/Ambient/Off and level 1/20 with Apply, all listening modes and rooms,
    saved-host switches and playback selection against Sound Connect. Verify the
    controlling Pixel's disconnect reports loss/uncertainty without fabricating a
    confirmed write; reconnect manually.
 3. Add all three widgets in both sizes. Verify exclusivity, Off/Standard
-   transitions, ambient/room preservation, pending states, failures and heading
-   shortcuts. Change the mode on the phone, then tap an old widget: it must
+   transitions, ambient/room preservation, pending states, failures and the
+   Controls shortcut. Check the LARGE circular targets and check marks on the
+   smallest round screen, and check both SMALL buttons near the bezel. Change the mode on the phone, then tap an old widget: it must
    return updated state and require another tap.
 4. Lose phone reachability, kill/recreate the watch process and tap controls.
    Saved state must show its age, changes must be disabled and no mutation must
@@ -85,3 +113,38 @@ remain separate from JVM tests, rendering and compilation:
    shapes with the real renderer and capture actual launcher/System UI surfaces.
 7. Test a Wear OS 3–6 watch separately: the app should work through the phone,
    with no legacy watch tiles or unavailable Wear OS 7 widget services exposed.
+
+## Watch sync and clock checks
+
+- With the phone app closed, tap ANC on the watch. Check both icons while the
+  request runs and after the temporary connection closes. Verify the watch
+  does not show a clock warning or leave other widgets showing progress.
+- Check both compact and tall slots on the actual launcher. Verify all button
+  labels, icons, selected states and tap targets with saved data.
+- Interrupt delivery just after a tap. Verify a matching receipt finishes the
+  wait or the request becomes unconfirmed. Verify a single write on the phone.
+  A delayed earlier result must never confirm a different tap.
+- Try both apps after a watch process restart. Watch for stale pending states
+  and check that no command runs until a new explicit tap.
+
+## Follow-up acceptance on matched, optimized builds
+
+- Compare Standard → Cinema and Background music → Cinema on warm and cold
+  tiles. Time audible change, final GET and tile color separately. Drop an ACK
+  and check that each effect receives at most one SET and color follows readback.
+- Disconnect the laptop, then the controlling phone in separate trials. Leave
+  the watch on Devices and reopen the phone app. Check for saved cards and no
+  automatic redial by the app. Distinguish an independent peer reconnect.
+  Pull down to reconnect, then interrupt an ordinary connection unexpectedly.
+  Verify recovery without repeating the previous write.
+- Confirm power-off only on an advertising headset. Check shutdown physically
+  and verify no automatic reconnect. Cancel the confirmation in a second trial.
+- Start discovery from Connected devices. Verify visibility from another host,
+  stop pairing and check the headset leaves discovery. Repeat with a successful
+  pairing and check the host list. Verify disabled states on unsupported models.
+- Install over the old optimized watch build. Keep all three existing widgets,
+  cycle screens and sizes, disconnect and reconnect the phone, then tap ANC
+  and Cinema. Neither control may turn into the Devices shortcut. Check cold
+  taps, missing values, conflicts and no replay after interrupted delivery.
+- Check battery fill at low and high levels. Pull down at the top on each app.
+  Check normal scrolling, watch swipe-back, rotary input and TalkBack refresh.

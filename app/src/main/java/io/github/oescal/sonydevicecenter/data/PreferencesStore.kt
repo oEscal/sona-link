@@ -16,7 +16,11 @@ class PreferencesStore(context: Context) : SettingsStore {
         val values = data.data.first()
         val selected = values[address]?.let { PairedHeadphone(it, values[name] ?: "Sony headphones") }
         return SavedSettings(selected, selected?.let { values[key("ambient", it.address)]?.toIntOrNull() }?.coerceIn(1, 20) ?: 10,
-            selected?.let { values[key("noise", it.address)] }, selected?.let { values[key("listening", it.address)] })
+            selected?.let { values[key("noise", it.address)] }, selected?.let { values[key("listening", it.address)] },
+            selected?.let { values[key("paused", it.address)] } == "true")
+    }
+    override suspend fun pauseReconnect(device: PairedHeadphone, paused: Boolean) {
+        data.edit { it[key("paused", device.address)] = paused.toString() }
     }
     override suspend fun select(device: PairedHeadphone) {
         data.edit { it[address] = device.address; it[name] = device.name }

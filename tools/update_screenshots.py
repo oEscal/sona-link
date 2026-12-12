@@ -12,7 +12,7 @@ SOURCES = {
     "phone-devices": "app/build/ui-previews/connected-devices-dark.png",
     "phone-quick-settings-preview": "app/build/ui-previews/phone-quick-settings-preview.png",
 }
-for name in ("watch-noise", "watch-listening", "watch-devices",
+for name in ("widget-active-anc", "widget-active-cinema", "watch-home", "watch-noise", "watch-listening", "watch-devices",
              *(f"widget-{area}-{size}" for area in ("noise", "listening", "devices") for size in ("small", "large"))):
     SOURCES[name] = f"wear/build/ui-previews/{name}.png"
 
@@ -27,7 +27,7 @@ def main():
                 raise SystemExit(f"Missing render {source}; run the rendering tests first")
         for name, source in SOURCES.items():
             shutil.copyfile(ROOT / source, ROOT / "screenshots" / f"{name}.png")
-            if name.startswith("widget-"):
+            if name.startswith("widget-") and name.endswith(("-small", "-large")):
                 destination = ROOT / "wear/src/main/res/drawable-nodpi"
                 destination.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / source, destination / f"{name.replace('-', '_')}.png")
@@ -41,7 +41,7 @@ def main():
             raise SystemExit(f"Missing clickable thumbnail: {relative}")
         if not re.search(r'<img src="' + re.escape(relative) + r'"[^>]*alt="[^"]+"', readme):
             raise SystemExit(f"Missing image alt text: {relative}")
-        if name.startswith("widget-"):
+        if name.startswith("widget-") and name.endswith(("-small", "-large")):
             resource = ROOT / "wear/src/main/res/drawable-nodpi" / f"{name.replace('-', '_')}.png"
             if not resource.is_file() or resource.read_bytes() != path.read_bytes():
                 raise SystemExit(f"Widget picker preview differs from gallery: {resource}")

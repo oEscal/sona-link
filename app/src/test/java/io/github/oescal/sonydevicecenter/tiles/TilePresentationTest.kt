@@ -28,11 +28,29 @@ class TilePresentationTest {
         assertEquals(TilePresentation("Saved · On", TileStatus.ACTIVE), HeadphoneToggle.CINEMA.presentation(saved))
         assertEquals(TilePresentation("Saved · Off", TileStatus.INACTIVE), HeadphoneToggle.BACKGROUND_MUSIC.presentation(saved))
     }
+    @Test fun independentModesStayHighlightedDuringOtherChanges() {
+        val both = connected.copy(headphone = HeadphoneState(noise = Noise(NoiseMode.ANC, 10), bgm = false, cinema = true),
+            pending = "Updating", modeUpdate = ModeUpdate.NOISE)
+        assertEquals(TileStatus.ACTIVE, HeadphoneToggle.CINEMA.presentation(both).status)
+        assertEquals(TileStatus.ACTIVE, HeadphoneToggle.NOISE_CANCELLING.presentation(both.copy(modeUpdate = ModeUpdate.LISTENING)).status)
+        val partial = both.copy(headphone = both.headphone.copy(bgm=null, cinema=null), savedListening="Cinema")
+        assertEquals(TilePresentation("Saved · On", TileStatus.ACTIVE), HeadphoneToggle.CINEMA.presentation(partial))
+    }
+
+    @Test fun cinemaColorsOnlyAfterReadbackEvenWhileSaving() {
+        val pending = connected.copy(headphone = HeadphoneState(bgm = false, cinema = true), pending = "Updating cinema")
+        assertEquals(TileStatus.INACTIVE, HeadphoneToggle.CINEMA.presentation(pending).status)
+        val saving = pending.copy(tileConfirmed = true)
+        assertEquals(TilePresentation("On", TileStatus.ACTIVE), HeadphoneToggle.CINEMA.presentation(saving))
+        assertEquals(TileStatus.INACTIVE, HeadphoneToggle.BACKGROUND_MUSIC.presentation(saving).status)
+    }
     @Test fun pendingUnsupportedAndFailedReadbackCannotLookActive() {
         val live = connected.copy(headphone = HeadphoneState(noise = Noise(NoiseMode.ANC, 10), bgm = true, cinema = null))
-        assertEquals(TileStatus.UNAVAILABLE, HeadphoneToggle.CINEMA.presentation(live).status)
-        assertEquals(TileStatus.UNAVAILABLE, HeadphoneToggle.NOISE_CANCELLING.presentation(live.copy(pending = "Updating")).status)
-        assertEquals(TileStatus.UNAVAILABLE, HeadphoneToggle.NOISE_CANCELLING.presentation(live.copy(
+        assertEquals(TileStatus.INACTIVE, HeadphoneToggle.CINEMA.presentation(live).status)
+        assertEquals(TileStatus.UNAVAILABLE, HeadphoneToggle.CINEMA.presentation(live.copy(
+            headphone = HeadphoneState(listeningFeatures = emptySet()))).status)
+        assertEquals(TileStatus.INACTIVE, HeadphoneToggle.NOISE_CANCELLING.presentation(live.copy(pending = "Updating")).status)
+        assertEquals(TileStatus.INACTIVE, HeadphoneToggle.NOISE_CANCELLING.presentation(live.copy(
             headphone = live.headphone.copy(unavailable = mapOf(Feature.NOISE to "Timed out")))).status)
         assertEquals("Bluetooth is off", HeadphoneToggle.AMBIENT.presentation(AppState(access = Access.BLUETOOTH_OFF)).subtitle)
     }

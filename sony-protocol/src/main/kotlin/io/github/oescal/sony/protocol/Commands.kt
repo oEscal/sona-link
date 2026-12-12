@@ -42,9 +42,12 @@ class Commands(val profile: Profile) {
             base.take(5).toByteArray() + noise.wind.toByte() + base.drop(5).toByteArray()
         } else base
     }
-    fun decodeEq(p: ByteArray): Equalizer {
+    fun decodeEq(p: ByteArray, tenBandModel: Boolean = profile.tenBand): Equalizer {
         require(p.size >= 4 && p[1].u() == eqType)
         val count = p[3].u()
+        // A preset-only reply conveys the preset, never a flat or cached curve.
+        if (v2 && tenBandModel && count == 0 && p.size == 4 && p[2].u() != 0xff)
+            return Equalizer(p[2].u(), emptyList(), tenBand = true)
         require(count == 6 || count == 10) { "Unsupported equalizer layout ($count bands)" }
         require(p.size >= 4 + count)
         val ten = count == 10

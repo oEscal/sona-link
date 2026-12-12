@@ -5,7 +5,7 @@ class WatchDataListenerService : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         val repository=(application as WearApplication).repository
         events.forEach { if(it.type==DataEvent.TYPE_CHANGED && it.dataItem.uri.path==WearPaths.SNAPSHOT)
-            it.dataItem.data?.let { data -> runCatching { repository.accept(WearCodec.snapshot(data)) } }
+            it.dataItem.data?.let(repository::acceptBytes)
         }
     }
 }

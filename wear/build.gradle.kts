@@ -20,7 +20,12 @@ android {
         storeFile = rootProject.file(path); storePassword = password; keyAlias = alias
         keyPassword = providers.environmentVariable("SONY_RELEASE_KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() } ?: password
     }
-    buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("release") } }
+    buildTypes { release {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        signingConfig = signingConfigs.findByName("release")
+    } }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 abstract class WearLicenseAssets : DefaultTask() {

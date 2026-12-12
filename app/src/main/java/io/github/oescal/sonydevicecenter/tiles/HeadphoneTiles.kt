@@ -2,7 +2,6 @@ package io.github.oescal.sonydevicecenter.tiles
 
 import android.app.*
 import android.annotation.SuppressLint
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -40,14 +39,20 @@ abstract class HeadphoneTile(private val toggle: HeadphoneToggle) : TileService(
     private val controller get() = (application as SonyApplication).controller
     override fun onStartListening() {
         super.onStartListening()
+        if (observing == null) controller.tileShown()
         observing?.cancel()
         observing = scope.launch {
             controller.load()
             controller.state.collect { render(it) }
         }
     }
-    override fun onStopListening() { observing?.cancel(); observing = null; super.onStopListening() }
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    private fun stopObserving() {
+        observing?.cancel() ?: return
+        observing = null
+        controller.tileHidden()
+    }
+    override fun onStopListening() { stopObserving(); super.onStopListening() }
+    override fun onDestroy() { stopObserving(); scope.cancel(); super.onDestroy() }
     private fun render(state: AppState) {
         val tile = qsTile ?: return
         val presentation = toggle.presentation(state)
@@ -63,7 +68,10 @@ abstract class HeadphoneTile(private val toggle: HeadphoneToggle) : TileService(
     }
     override fun onClick() {
         super.onClick()
-        if (controller.busy) return
+        if (controller.busy) {
+            Toast.makeText(this, "Another headphone update is in progress.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val action = Runnable {
             scope.launch {
                 controller.load()
@@ -113,9 +121,12 @@ class TileActionService : Service() {
             val controller = (application as SonyApplication).controller
             try {
                 val ok = controller.toggle(toggle)
-                if (!ok) Toast.makeText(this@TileActionService, controller.state.value.error ?: "Another update is in progress", Toast.LENGTH_LONG).show()
+                // A fresh reading can restore the tile even when the interrupted
+                // write remains unconfirmed. Only report an actual issue.
+                if (!ok) controller.state.value.error?.let { message ->
+                    Toast.makeText(this@TileActionService, message, Toast.LENGTH_LONG).show()
+                }
             } finally {
-                for (tile in HeadphoneToggle.entries) TileService.requestListeningState(this@TileActionService, ComponentName(this@TileActionService, tile.serviceClass()))
                 running = false
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()

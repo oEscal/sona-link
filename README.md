@@ -34,20 +34,35 @@ SDK. The existing GPL-3.0 license and retained upstream notices remain in
   My Room, Living Room and Café. Equalizer editing is disabled outside Standard.
 - XM6 ten-band EQ (−6…+6 dB), and legacy five-band EQ with Clear Bass. Presets are
   read from the headphones; a small model-appropriate fallback is used if their
-  preset catalogue cannot be read. Custom writes always include the curve.
+  preset catalogue cannot be read. On WH-1000XM6 the fallback includes Off,
+  Heavy, Clear, Hard, Soft and Custom. A preset-only reply leaves editing and
+  Custom disabled until the headset returns a curve. Use **Read equalizer** to
+  retry without changing the preset.
 - DSEE Extreme Auto/Off, Speak-to-Chat, Adaptive Volume and advertised auto-power-off
   options, where the headphones confirm support. Adaptive Volume is the desktop
   app's hardware toggle, not activity/location automation or Auto Ambient Sound.
 - Four Quick Settings toggles: Noise cancelling, Ambient, Background music and
   Cinema. Turning NC/Ambient off sets noise control to Off; turning either
   listening effect off restores Standard. Enabling one turns its counterpart off.
-  A cold tile connects, reads, changes and confirms the setting, then releases the
-  control channel. `Saved · …` labels distinguish cached values. Long-press opens
+  Opening Quick Settings checks both modes on the linked headphones. The tiles
+  share one connection while listening for physical changes. ANC and Cinema can
+  both be highlighted. Tapping still reads the current mode before changing it. `Saved · …` labels distinguish cached values. Long-press opens
   the corresponding app controls. Previously added tiles become NC and Background.
 - Connected devices: read the headphone's own paired-host list, connect/disconnect
   a phone or computer, and select a connected host for audio. Available only after
   V2 Table 2 support and a valid device list are confirmed. Switching audio keeps
-  both hosts connected. Disconnecting the controlling phone closes its session.
+  both hosts connected. After a host disconnect, automatic reconnection is
+  paused for that headset. Use Connect or pull down to resume.
+- **Pair new device** in Connected devices makes supported headphones discoverable
+  to a new phone or computer. Confirm, then choose the headphones on that device.
+  Use **Stop pairing** to leave discovery early.
+- Use the power icon and confirm **Turn off** on supported V2 headphones.
+  A shutdown can close the link, so the app reports the request as unconfirmed.
+  Use the hardware power button to turn the headphones on again.
+
+Pull down at the top to refresh. Cards stay in place for the selected headset.
+Saved readings remain visible during reconnect, with editing gated on current
+device readings. A dropped control connection can recover while the app is visible.
 
 The app reads settings on connection and confirms writes through device readback.
 It does not reapply old settings on reconnect. A failed or rejected change reports
@@ -59,17 +74,26 @@ the headphone's actual state rather than treating an ACK as success.
 2. Install the debug APK, open Device Center and allow **Nearby devices**.
 3. Choose the paired headphones. Renamed headphones can be selected from the full
    paired-device list when Android has cached their Sony service UUID.
-4. Optionally add the four tiles using the buttons at the bottom of the main screen.
+4. Tap a card heading to expand or collapse its controls. Noise control opens
+   by default. Expand the headphones card to access **Device details**.
+5. Optionally expand **Quick Settings** to add the four tiles.
    On Android 12, add them using the Quick Settings panel's Edit action.
 
-The app keeps its control connection while visible. Tile actions use a temporary
+If a mode reading times out after a change, the app asks for that reading
+once more. If the headphones still do not answer, the foreground app reopens
+the control connection and displays the actual settings without a popup.
+The interrupted command remains unconfirmed and is never repeated automatically.
+Pull down if the connection cannot be restored.
+
+The phone releases its control connection after the app and tiles are hidden
+and any active operation finishes. Tile actions use a temporary
 `connectedDevice` foreground service with an updating notification. It does not
 run a permanent background connection. Phone audio routing remains Android's job.
 
 ## Wear OS companion
 
 The watch app supports **Wear OS 3+** and controls Noise, Listening mode and
-Connected devices **through the paired Pixel**. The phone owns headphone selection,
+Connected devices **through the paired phone**. The phone owns headphone selection,
 Bluetooth permissions and the single RFCOMM session. EQ and audio-feature controls
 remain on the phone. Ambient level is previewed on the watch, then committed with
 Apply; mode and host actions are immediate and require confirmed readback.
@@ -78,7 +102,13 @@ Three separate **Wear OS 7 widgets**—Noise, Listening mode and Devices—each 
 SMALL and LARGE sizes. ANC/Ambient and Background Music/Cinema toggle pairs are
 exclusive; switching the active toggle off restores Off or Standard. Devices
 shows the connected-host count and audio source and opens the full controls.
-Larger widgets add state, room/level information and a heading shortcut.
+When Wear OS requests the mode widgets or reports visibility, they share a
+read-only check of ANC and Cinema. Selected modes show a check mark and
+highlight. Both mode icons remain visible while updating or showing saved readings.
+The layout follows the height supplied by the watch. Wear OS may delay visibility events.
+The picker prefers LARGE. On round watches the two circular mode buttons sit
+above a Controls shortcut, which also shows sync or saved status. SMALL keeps
+both buttons available in a single row. Tap Devices to manage audio sources.
 
 The widgets use **Glance Wear 1.0.0-alpha24** and the documented Remote Compose
 dependency set. This API is alpha. Wear OS 7 and renderer APK
@@ -86,9 +116,12 @@ dependency set. This API is alpha. Wear OS 7 and renderer APK
 older watches use the watch app without legacy watch tiles. Phone Quick Settings
 tiles are unchanged. See [Google's widget setup](https://developer.android.com/training/wearables/widgets/get_started).
 
-When the Pixel is unreachable, the watch labels saved readings with their age
-and disables changes. No command is queued for reconnection. Opening a screen,
-manual Refresh, or restored phone reachability requests fresh state. An uncertain
+The watch shows phone reachability and a battery gauge. It looks for the phone
+again while visible and on widget taps. Missing widget readings trigger a
+read-only sync. No command is queued for reconnection. On entry or
+reconnection, the visible detail screen requests its own readings if missing,
+unavailable or more than 30 seconds old. Home uses the phone's published state.
+Pulling down at the top requests all watch controls and battery status. An uncertain
 write is never automatically repeated. A stale widget tap refreshes the display
 and requires another tap before changing an externally changed mode.
 
@@ -114,12 +147,20 @@ physical-headset compatibility. See [capture details and reproduction](screensho
 <a href="screenshots/phone-quick-settings-preview.png"><img src="screenshots/phone-quick-settings-preview.png" width="420" alt="Presentation preview of all four phone Quick Settings tiles: noise cancelling, ambient, background music and cinema"></a><br>
 <sub>All four phone tiles; presentation preview using the production tile-state logic. ANC and Cinema are active in this fixture.</sub>
 
+<a href="screenshots/watch-home.png"><img src="screenshots/watch-home.png" width="190" alt="Watch home with battery gauge and control shortcuts"></a>
+
 <table>
 <tr><th>Watch · Noise</th><th>Watch · Listening</th><th>Watch · Devices</th></tr>
 <tr>
 <td><a href="screenshots/watch-noise.png"><img src="screenshots/watch-noise.png" width="190" alt="Watch noise controls with Ambient selected"></a><br><sub>ANC, Ambient and Off; level and Apply appear below.</sub></td>
 <td><a href="screenshots/watch-listening.png"><img src="screenshots/watch-listening.png" width="190" alt="Watch listening controls with Background music selected"></a><br><sub>Standard, Background Music, Cinema and rooms.</sub></td>
 <td><a href="screenshots/watch-devices.png"><img src="screenshots/watch-devices.png" width="190" alt="Watch connected-device switches and current audio source for fictional hosts"></a><br><sub>Saved hosts, connections and playback source.</sub></td>
+</tr>
+<tr><th colspan="3">ANC and Cinema active together</th></tr>
+<tr>
+<td><a href="screenshots/widget-active-anc.png"><img src="screenshots/widget-active-anc.png" width="210" alt="Noise widget with ANC checked and highlighted"></a></td>
+<td><a href="screenshots/widget-active-cinema.png"><img src="screenshots/widget-active-cinema.png" width="210" alt="Listening widget with Cinema checked and highlighted"></a></td>
+<td>Both modes can stay on independently.</td>
 </tr>
 <tr><th>Noise widget</th><th>Listening widget</th><th>Devices widget</th></tr>
 <tr>
@@ -129,11 +170,11 @@ physical-headset compatibility. See [capture details and reproduction](screensho
 </tr>
 <tr><td><sub>SMALL · Ambient on.</sub></td><td><sub>SMALL · Background Music on.</sub></td><td><sub>SMALL · Opens device controls.</sub></td></tr>
 <tr>
-<td><a href="screenshots/widget-noise-large.png"><img src="screenshots/widget-noise-large.png" width="210" alt="Large Noise Glance widget renderer preview showing ambient level and detailed-control shortcut"></a></td>
-<td><a href="screenshots/widget-listening-large.png"><img src="screenshots/widget-listening-large.png" width="210" alt="Large Listening Glance widget renderer preview showing Café room and detailed-control shortcut"></a></td>
+<td><a href="screenshots/widget-noise-large.png"><img src="screenshots/widget-noise-large.png" width="210" alt="Large Noise Glance widget renderer preview showing Ambient and detailed-control shortcut"></a></td>
+<td><a href="screenshots/widget-listening-large.png"><img src="screenshots/widget-listening-large.png" width="210" alt="Large Listening Glance widget renderer preview showing Background music and detailed-control shortcut"></a></td>
 <td><a href="screenshots/widget-devices-large.png"><img src="screenshots/widget-devices-large.png" width="210" alt="Large Devices Glance widget renderer preview showing host count and current audio-source name"></a></td>
 </tr>
-<tr><td><sub>LARGE · Ambient level.</sub></td><td><sub>LARGE · Preserved Café room.</sub></td><td><sub>LARGE · Audio source and status.</sub></td></tr>
+<tr><td><sub>LARGE · Ambient.</sub></td><td><sub>LARGE · Background music.</sub></td><td><sub>LARGE · Audio source and status.</sub></td></tr>
 </table>
 
 ## Build
@@ -185,10 +226,12 @@ address and action so an unrelated notification cannot confirm a write.
 
 `wear-shared` contains the versioned Kotlin codec, snapshots, commands and results.
 `wear` contains the watch app, cache, bounded request service and Glance widgets.
-Phone-authored Data Items distribute state; MessageClient RPCs carry immediate
-commands/results. The bound phone listener has a 40-second budget. A user-triggered
-watch `dataSync` foreground service stops on completion or after 55 seconds.
-Persistent request receipts prevent replay after phone process death; concurrent
+Phone-authored Data Items distribute state and the latest watch request receipt.
+The watch sends each request once through MessageClient. A matching receipt can
+finish the wait if the direct reply is lost. The watch waits up to 18 seconds for
+an action or 30 seconds for a full refresh. The bound phone listener has a
+40-second budget. The watch service has a 55-second safety limit.
+Persistent request receipts prevent replay after phone process death. Concurrent
 operations return Busy. Temporary connections capture confirmed values before
 closing. There is no periodic polling or permanent background Bluetooth session.
 

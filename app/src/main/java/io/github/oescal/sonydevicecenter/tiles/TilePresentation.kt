@@ -13,22 +13,31 @@ internal fun HeadphoneToggle.presentation(state: AppState): TilePresentation {
         else state.headphone.listeningAvailable
     val saved = if (noise != null) state.savedNoise else state.savedListening
     val savedOn = saved == (noise?.label ?: listening?.label)
-    val unavailable = state.pending != null || state.access == Access.UNSUPPORTED || (connected && (!supported || !live))
+    // Never cache STATE_UNAVAILABLE for an in-flight command or a failed GET.
+    // The controller serializes taps and refreshes the group before a SET.
+    val unsupported = connected && listening != null && state.headphone.listeningFeatures != null && !supported
+    val group = if (noise != null) ModeUpdate.NOISE else ModeUpdate.LISTENING
+    val updating = state.pending != null && !state.tileConfirmed &&
+        (state.modeUpdate == group || state.modeUpdate == ModeUpdate.BOTH)
+    val missing = if (noise != null) state.headphone.noise == null && Feature.NOISE !in state.headphone.unavailable
+        else !state.headphone.listeningAvailable && Feature.BGM !in state.headphone.unavailable && Feature.CINEMA !in state.headphone.unavailable
+    val cached = (!connected || missing) && saved != null && state.access == Access.READY
     val subtitle = when {
-        state.pending != null -> "Updating…"
+        updating -> "Updating…"
         state.access == Access.PERMISSION -> "Set up in app"
         state.access == Access.BLUETOOTH_OFF -> "Bluetooth is off"
         state.access == Access.UNSUPPORTED -> "Bluetooth unavailable"
-        connected && !supported -> "Not supported"
-        connected && !live -> "Refresh in app"
+        unsupported -> "Not supported"
         live -> if (active(state.headphone)) "On" else "Off"
-        saved != null -> "Saved · ${if (savedOn) "On" else "Off"}"
+        cached -> "Saved · ${if (savedOn) "On" else "Off"}"
+        connected -> "Tap to check"
         else -> "Tap to connect"
     }
     return TilePresentation(subtitle, when {
-        unavailable -> TileStatus.UNAVAILABLE
+        state.access == Access.UNSUPPORTED || unsupported -> TileStatus.UNAVAILABLE
+        updating -> TileStatus.INACTIVE
         live && active(state.headphone) -> TileStatus.ACTIVE
-        !connected && savedOn && state.access == Access.READY -> TileStatus.ACTIVE
+        cached && savedOn -> TileStatus.ACTIVE
         else -> TileStatus.INACTIVE
     })
 }

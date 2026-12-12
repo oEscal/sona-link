@@ -12,6 +12,6 @@ class WatchUiTest {
                 Command(id="fixture",target=null,createdAt=System.currentTimeMillis(),action=it)
             })
         } }
-        compose.onNodeWithText("Noise cancelling · Selected").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Noise cancelling").performScrollTo().assertIsSelected().assertIsNotEnabled()
     }
 }

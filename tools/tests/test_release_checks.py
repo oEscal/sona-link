@@ -74,6 +74,17 @@ digest = os.environ.get("TEST_WEAR_SIGNER_DIGEST", os.environ["TEST_SIGNER_DIGES
 print("Signer #1 certificate SHA-256 digest: " + digest)
 ''')
         apksigner.chmod(0o755)
+        aapt = apksigner.with_name("aapt2")
+        aapt.write_text("""#!/usr/bin/env python3
+import os
+import sys
+assert sys.argv[1:3] == ["dump", "resources"]
+if not os.environ.get("TEST_NO_CAPABILITY"):
+    print('resource 0x7f030000 array/android_wear_capabilities')
+    print('  () (array) size=1')
+    print('    ["sony_phone_v1"]')
+""")
+        aapt.chmod(0o755)
         gradle = self.root / "gradlew"
         gradle.write_text('''#!/usr/bin/env python3
 import os
@@ -95,6 +106,10 @@ if not os.environ.get("TEST_SKIP_WEAR_APK"):
     output = root / "wear/build/outputs/apk/release/wear-release.apk"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(b"mock signed watch APK")
+    mapping = root / "wear/build/outputs/mapping/release/mapping.txt"
+    mapping.parent.mkdir(parents=True, exist_ok=True)
+    names = ["io.github.oescal.sonydevicecenter.wear." + x + "Widget" for x in ("Noise", "Listening", "Devices")]
+    mapping.write_text("".join(f"{name} -> {name}:\\n" for name in names if not os.getenv("TEST_MERGED") or "Noise" not in name))
 ''')
         gradle.chmod(0o755)
         self.keystore = Path(self.temporary.name) / "key with spaces.p12"
@@ -118,6 +133,13 @@ if not os.environ.get("TEST_SKIP_WEAR_APK"):
             cwd=self.temporary.name, env=self.environment,
             text=True, capture_output=True,
         )
+
+    def test_missing_wear_capability_blocks_export(self):
+        self.environment["TEST_NO_CAPABILITY"] = "1"
+        result = self.run_release()
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("sony_phone_v1", result.stderr)
+        self.assertFalse((self.root / "dist/sony-device-center.apk").exists())
 
     def test_success_exports_verified_apk_report_and_checksum(self):
         import hashlib
@@ -156,6 +178,7 @@ if not os.environ.get("TEST_SKIP_WEAR_APK"):
             ("TEST_SIGNER_DIGEST", "cd" * 32),
             ("TEST_WEAR_SIGNER_DIGEST", "cd" * 32),
             ("TEST_SKIP_WEAR_APK", "1"),
+            ("TEST_MERGED", "1"),
         ):
             with self.subTest(failure=failure):
                 directory = self.root / "dist"

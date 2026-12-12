@@ -8,8 +8,9 @@ captures. They do not establish hardware or paired Data Layer compatibility.
 | --- | --- | --- |
 | phone-light, phone-dark, phone-devices | Native Compose render under Robolectric API 35 | UiRenderTest, WH-1000XM6, 82% |
 | phone-quick-settings-preview | Native Compose **presentation preview**, not System UI | Production TilePresentation, ANC + Cinema active |
-| watch-noise, watch-listening, watch-devices | Native Wear Compose controls under Robolectric API 35, 227dp round configuration | WatchFixtures, Ambient 17, Background Music, Café |
-| widget-*-small, widget-*-large | Actual Glance Wear/Remote Compose **renderer previews**, not the watch launcher | WearWidgetPreview with documented RectangularSmall/LargeWidgetPreviewParams |
+| watch-home, watch-noise, watch-listening, watch-devices | Native Wear Compose controls under Robolectric API 35, 227dp round configuration | WatchFixtures, Ambient 17, Background Music, Café |
+| widget-active-anc, widget-active-cinema | Glance Wear large round renderer previews | One fixture with ANC and Cinema active together |
+| widget-*-small, widget-*-large | Actual Glance Wear/Remote Compose **renderer previews**, not the watch launcher | WearWidgetPreview with documented RoundSmall/LargeWidgetPreviewParams |
 
 Phone host labels “My phone” and “Work laptop” and watch labels “Example Pixel”
 and “Example laptop” are fictional. Addresses in the fixtures are AA:BB:CC:DD:EE:xx;
