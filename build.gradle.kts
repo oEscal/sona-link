@@ -4,5 +4,5 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.10" apply false
     kotlin("plugin.serialization") version "2.2.10" apply false
 }
-extra["sonyVersionCode"] = 1
-extra["sonyVersionName"] = "0.1.0"
+extra["sonyVersionCode"] = 2
+extra["sonyVersionName"] = "1.0.0"

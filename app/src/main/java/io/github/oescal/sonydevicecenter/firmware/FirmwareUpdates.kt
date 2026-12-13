@@ -27,7 +27,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import javax.net.ssl.HttpsURLConnection
 
-private const val INDEX = "https://raw.githubusercontent.com/oEscal/sony-device-center-android/firmware/firmware.txt"
+private const val INDEX = "https://raw.githubusercontent.com/oEscal/sona-link/firmware/firmware.txt"
 private const val DAY = 86_400_000L
 private const val WEEK = 7 * DAY
 private const val JOB = 4601

@@ -10,7 +10,7 @@ and signing certificate. See [Data Layer requirements](https://developer.android
 
 1. [Install the phone app](../README.md#phone), grant Nearby devices and confirm
    that you can control the headphones on the phone.
-2. On your computer, open the matching [GitHub release](https://github.com/oEscal/sony-device-center-android/releases).
+2. On your computer, open the matching [GitHub release](https://github.com/oEscal/sona-link/releases).
    Under **Assets**, download `sona-link-wear.apk` and `SHA256SUMS`.
    Compare the SHA-256 of the APK with its entry in `SHA256SUMS`. On Linux run
    `sha256sum sona-link-wear.apk`, on macOS use `shasum -a 256 sona-link-wear.apk`,

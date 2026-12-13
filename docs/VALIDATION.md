@@ -1,8 +1,34 @@
-# Local validation — 2026-12-12
+# Local validation
+
+## Sona Link 1.0.0 release candidate — 2026-12-13
+
+Both optimized APKs report `io.github.oescal.sonydevicecenter`, version
+`1.0.0` and code `2`. The phone requires API 31 and the watch requires API 30.
+Both target API 37. The watch feature appears only in the watch APK.
+
+| Local check | Result |
+| --- | --- |
+| JDK 21, `./build.sh --offline --continue --max-workers=2 --console=plain` | 217 passed across protocol (49), shared (8), phone (100), watch (45) and release tools (15) |
+| Phone and watch lint | Zero issues in all four debug and release reports |
+| APKs | Debug, optimized release and instrumentation APKs built for both devices |
+| Optimized Wear integration | Phone capability and three distinct watch widget classes verified |
+| Gallery | All 19 images matched the test renders. Links, alt text and widget resources passed validation |
+| Firmware | The phone loader fetched the live catalogue from the renamed repository and matched the generated index |
+| Release preflight | Source checks, actionlint, Gitleaks and whitespace checks passed |
+| Isolated signing rehearsal | Both APKs built with one disposable key. The tag, signatures, package metadata and all five checksums passed verification |
+| Simulated publication | Created and refreshed draft releases and tested the public release path. Rejected modified assets and replacement of a published release |
+
+The configured release certificate fingerprint matches the two previously
+signed 0.1.0 APKs. Production signing and publication run on GitHub Actions.
+Instrumentation tests were compiled locally. Run the GitHub emulator jobs
+on the release commit and complete the [hardware checklist](HARDWARE_TESTING.md)
+on a paired phone, watch and headphones.
+
+## Previous validation — 2026-12-12
 
 Version 0.1.0 uses package `io.github.oescal.sonydevicecenter` on phone and watch.
-These checks cover the current worktree. The signed files in dist/ predate
-the latest changes. The new release APKs are unsigned. Neither device was updated.
+The signed files in `dist/` predated these checks. The release APKs were
+unsigned. Neither device was updated.
 
 ## Automated checks
 

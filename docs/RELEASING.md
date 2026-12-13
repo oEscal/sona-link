@@ -49,27 +49,48 @@ gh variable set SONY_RELEASE_CERT_SHA256 --env release --body 'REPLACE_WITH_CERT
 1. In [build.gradle.kts](../build.gradle.kts), set `sonyVersionName` and
    increase `sonyVersionCode` for every update, including prereleases. Both
    APKs share these values. Update [the release notes](RELEASE_NOTES.md),
-   commit the changes and push the reviewed commit.
-2. Tag that commit. For example, with `sonyVersionName` set to `0.1.0`,
-   the following commands **publish automatically** once the checks pass.
+   including the tagged installation link and source archive name. Run
+   `./build.sh`, review the diff, commit and push to `master`.
+2. Wait for **Android verification** to pass on that commit. Complete the
+   [hardware checks](HARDWARE_TESTING.md) on the devices available to you.
+   With a clean checkout of the tested commit, create and validate the tag.
 
 ```sh
-git tag -a v0.1.0 -m "Sona Link 0.1.0"
-git push origin refs/tags/v0.1.0
+git tag -a v1.0.0 -m "Sona Link 1.0.0"
+python3 tools/prepare_release.py --check-ref refs/tags/v1.0.0
+git show --no-patch v1.0.0
 ```
 
-3. Check **Actions → Release APKs**. Approve the signing environment if
+3. If the checks pass and the commit matches, push just that tag. This
+   **publishes a public release automatically** after verification and signing.
+   GitHub Actions builds both APKs from the tag. Local files in `dist/` are
+   never uploaded.
+
+```sh
+git push origin refs/tags/v1.0.0
+```
+
+4. Check **Actions → Release APKs**. Approve the signing environment if
    configured. The workflow verifies the tag, package name, device type,
    version and signing certificate. Under **Releases → Assets**, expect both
-   APKs, two signing reports, `sona-link-v0.1.0-source.tar.gz` and
-   `SHA256SUMS`. The archive contains the tagged source. Run
-   `sha256sum --check SHA256SUMS` in a folder containing all six files.
+   APKs, two signing reports, `sona-link-v1.0.0-source.tar.gz` and
+   `SHA256SUMS`. The archive contains the tagged source. Download and check
+   the published files in a fresh directory.
 
-Use `v0.1.0-alpha.1`, `v0.1.0-beta.1` or `v0.1.0-rc.1` for prereleases.
+```sh
+gh release view v1.0.0 --web
+release_dir=$(mktemp -d)
+gh release download v1.0.0 --dir "$release_dir" &&
+  (cd "$release_dir" && sha256sum --check --strict SHA256SUMS)
+```
+
+Use `v1.0.0-alpha.1`, `v1.0.0-beta.1` or `v1.0.0-rc.1` for prereleases.
 The tag must match the shared version name, allowing these suffixes on a plain
 version. Prefer including the suffix in the version name for testing updates.
 
-For an **existing tag**, choose **Actions → Release APKs → Run workflow** and
+If a job fails, inspect the logs and rerun failed jobs after resolving the
+problem. Keep the tag on the tested commit. For an **existing tag**, you can
+also choose **Actions → Release APKs → Run workflow** and
 enter the tag. Manual runs default to a draft. Clear the draft option to
 publish. A retry can refresh assets on a draft. Published versions are
 protected against replacement, so use a new version for corrections.

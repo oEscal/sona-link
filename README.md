@@ -13,31 +13,31 @@ uses Google Play services' Data Layer through your paired phone.
 **Have a different model?** I built this around the **WH-1000XM6** and welcome
 testers with any other Sony headphones or earbuds, including models missing
 from the [compatibility table](#architecture-and-compatibility).
-[Open an issue](https://github.com/oEscal/sony-device-center-android/issues/new)
+[Open an issue](https://github.com/oEscal/sona-link/issues/new)
 with your model, firmware, Android and app versions, and which controls worked
 or failed. A successful connection report helps too. Please leave out Bluetooth
 addresses, device names and serial numbers.
 
-[![Android verification](https://github.com/oEscal/sony-device-center-android/actions/workflows/android.yml/badge.svg)](https://github.com/oEscal/sony-device-center-android/actions/workflows/android.yml)
+[![Android verification](https://github.com/oEscal/sona-link/actions/workflows/android.yml/badge.svg)](https://github.com/oEscal/sona-link/actions/workflows/android.yml)
 
 ## Rationale
 
 I decided to create this app because the official one (Sound Connect) wasn't meeting my needs.
 It's slow and often takes ages to connect to my headphones. It's also cluttered with unnecessary stuff, and it's huge (version 13.4.0 took up more than 200 MB on my phone).
 
-So, through vibe coding (mainly with GPT-6.3 Astra), I built this little app (just over 3 MB), which is fast, meets my needs, and even has Wear OS support.
+So, through vibe coding (mainly with GPT-6.3 Astra), I built this little app (about 3 MB), which is fast, meets my needs, and even has Wear OS support.
 
 ## Download and install
 
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/oEscal/sony-device-center-android"><img src="docs/assets/badge_obtainium.png" alt="Get Sona Link on Obtainium" height="72"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/oEscal/sona-link"><img src="docs/assets/badge_obtainium.png" alt="Get Sona Link on Obtainium" height="72"></a>
 
-Choose **both APKs from the same [GitHub release](https://github.com/oEscal/sony-device-center-android/releases)**.
-The watch app is optional and installs separately.
+Install the phone APK first. If you also use a watch, install its APK
+separately from the **same [GitHub release](https://github.com/oEscal/sona-link/releases)**.
 
 | Device | Latest stable download | Requirements |
 | --- | --- | --- |
-| Phone | [sona-link.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sona-link.apk) | Android 12+ |
-| Watch | [sona-link-wear.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sona-link-wear.apk) | Wear OS 3+ with a paired Android phone and Google Play services. Widgets require Wear OS 7. |
+| Phone | [sona-link.apk](https://github.com/oEscal/sona-link/releases/latest/download/sona-link.apk) | Android 12+ |
+| Watch | [sona-link-wear.apk](https://github.com/oEscal/sona-link/releases/latest/download/sona-link-wear.apk) | Wear OS 3+ with a paired Android phone and Google Play services. Widgets require Wear OS 7. |
 
 ### Phone
 
@@ -49,7 +49,8 @@ The watch app is optional and installs separately.
   the release. Compare the APK's SHA-256 with its entry, then open the APK.
   If prompted, allow your browser or file manager to install apps from this source.
 
-Open Sona Link, allow **Nearby devices**, and select your [paired headphones](#getting-started).
+Pair your headphones in Android’s Bluetooth settings. Open Sona Link,
+allow **Nearby devices**, and select your headphones.
 
 ### Wear OS watch
 
