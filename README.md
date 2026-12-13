@@ -20,6 +20,13 @@ addresses, device names and serial numbers.
 
 [![Android verification](https://github.com/oEscal/sony-device-center-android/actions/workflows/android.yml/badge.svg)](https://github.com/oEscal/sony-device-center-android/actions/workflows/android.yml)
 
+## Rationale
+
+I decided to create this app because the official one (Sound Connect) wasn't meeting my needs.
+It's slow and often takes ages to connect to my headphones. It's also cluttered with unnecessary stuff, and it's huge (version 13.4.0 took up more than 200 MB on my phone).
+
+So, through vibe coding (mainly with GPT-6.3 Astra), I built this little app (just over 3 MB), which is fast, meets my needs, and even has Wear OS support.
+
 ## Download and install
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/oEscal/sony-device-center-android"><img src="docs/assets/badge_obtainium.png" alt="Get Sona Link on Obtainium" height="72"></a>
@@ -31,11 +38,6 @@ The watch app is optional and installs separately.
 | --- | --- | --- |
 | Phone | [sona-link.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sona-link.apk) | Android 12+ |
 | Watch | [sona-link-wear.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sona-link-wear.apk) | Wear OS 3+ with a paired Android phone and Google Play services. Widgets require Wear OS 7. |
-
-These links work after the first stable release. For a private repository,
-sign in with an account that has access. If Obtainium cannot access the release,
-download the APKs from GitHub in your browser. Before the first release you can
-[build from source](#build).
 
 ### Phone
 
@@ -78,9 +80,12 @@ adb disconnect WATCH_IP:DEBUGGING_PORT
 ## Headphone firmware alerts
 
 After Sona Link reads a supported headset’s firmware over Bluetooth, the
-phone checks for a newer version in the background about once a day. You can
-also expand **Firmware** and tap **Check for updates**. Android may defer
-background checks until the phone has a network connection.
+phone checks for a newer version in the background about once a week. Android
+may defer the check until the phone has a network connection. You can also
+expand **Firmware** and tap **Check for updates** at any time.
+
+The [firmware catalogue workflow](.github/workflows/firmware.yml) runs on
+Mondays at 05:17 UTC. The phone follows its own seven-day schedule.
 
 - **Android notification** · Allow notifications when prompted on Android 13
   or later. Tap the alert to open Sona Link. To turn alerts back on, use
@@ -100,38 +105,6 @@ background checks until the phone has a network connection.
 <td><a href="screenshots/firmware-details.png"><img src="screenshots/firmware-details.png" width="210" alt="Expanded Firmware card with version comparison, release date, Sound Connect and manual check"></a></td>
 </tr>
 </table>
-
-These [Android test renders](screenshots/README.md) use a sample WH-1000XM6
-running 3.0.0. The expanded notification uses Android’s own layout. Its
-appearance varies by phone.
-
-**Installation** · Choose **Open Sound Connect** to check eligibility and
-install through [Sony | Sound Connect](https://play.google.com/store/apps/details?id=com.sony.songpal.mdr).
-If the app is missing, its Google Play listing opens. Sona Link only
-checks release information. It never downloads or flashes firmware. Release
-dates and availability can vary by region.
-
-**Source and privacy** · The [GitHub workflow](.github/workflows/firmware.yml)
-checks [Sony Japan’s headphone update index](https://www.sony.jp/headphone/update/)
-daily at 05:17 UTC and publishes a small version list on the `firmware` branch.
-It also runs manually under **Actions → Firmware catalogue**. If the list is
-private, missing, invalid or more than three days old, the phone checks
-[Sony’s index](https://www.sony.jp/headphone/update/xml/update.xml) directly.
-Every phone requests the same files over HTTPS. The headset address, name,
-installed version and dismissal history stay on the phone. Headphone controls
-continue to work offline.
-
-## How big is the app?
-
-In a local Sona Link 0.1.0 release build signed with a test key, the
-**phone APK measured 2.82 MiB**. The optional watch APK measured 3.07 MiB
-and installs separately.
-
-For comparison, [Sony | Sound Connect 13.3.1 on APKMirror](https://www.apkmirror.com/apk/sony-corporation/sony-headphones-connect/sony-sound-connect-13-3-1-release/sony-sound-connect-13-3-1-android-apk-download/)
-lists a 99.94 MiB base APK and a 111.92 MiB bundle including device-specific
-files. Our phone APK is about **97% smaller than the base APK**. These figures
-compare package files. Google Play downloads vary by device, installed storage
-can differ, and the two apps offer different features.
 
 ## Protocol sources
 
@@ -153,113 +126,7 @@ These are community reverse-engineered references. This app does not use a Sony
 SDK. The existing GPL-3.0 license and retained upstream notices remain in
 [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the APK assets.
 
-## Controls
-
-- Noise cancelling, Ambient and Off; adjustable ambient level remembered per device.
-- Standard, Background Music and Cinema listening modes. Background Music includes
-  My Room, Living Room and Café. Equalizer editing is disabled outside Standard.
-- XM6 ten-band EQ (−6…+6 dB), and legacy five-band EQ with Clear Bass. Presets are
-  read from the headphones; a small model-appropriate fallback is used if their
-  preset catalogue cannot be read. On WH-1000XM6 the fallback includes Off,
-  Heavy, Clear, Hard, Soft and Custom. A preset-only reply leaves editing and
-  Custom disabled until the headset returns a curve. Use **Read equalizer** to
-  retry without changing the preset.
-- DSEE Extreme Auto/Off, Speak-to-Chat, Adaptive Volume and advertised auto-power-off
-  options, where the headphones confirm support. Adaptive Volume is the desktop
-  app's hardware toggle, not activity/location automation or Auto Ambient Sound.
-- Four Quick Settings toggles: Noise cancelling, Ambient, Background music and
-  Cinema. Turning NC/Ambient off sets noise control to Off; turning either
-  listening effect off restores Standard. Enabling one turns its counterpart off.
-  Opening Quick Settings checks both modes on the linked headphones. The tiles
-  share one connection while listening for physical changes. ANC and Cinema can
-  both be highlighted. Tapping still reads the current mode before changing it. `Saved · …` labels distinguish cached values. Long-press opens
-  the corresponding app controls. Previously added tiles become NC and Background.
-- Connected devices: read the headphone's own paired-host list, connect/disconnect
-  a phone or computer, and select a connected host for audio. Available only after
-  V2 Table 2 support and a valid device list are confirmed. Switching audio keeps
-  both hosts connected. After a host disconnect, automatic reconnection is
-  paused for that headset. Use Connect or pull down to resume.
-- **Pair new device** in Connected devices makes supported headphones discoverable
-  to a new phone or computer. Confirm, then choose the headphones on that device.
-  Use **Stop pairing** to leave discovery early.
-- Use the power icon and confirm **Turn off** on supported V2 headphones.
-  A shutdown can close the link, so the app reports the request as unconfirmed.
-  Use the hardware power button to turn the headphones on again.
-
-Pull down at the top to refresh. Cards stay in place for the selected headset.
-Saved readings remain visible during reconnect, with editing gated on current
-device readings. A dropped control connection can recover while the app is visible.
-
-The app reads settings on connection and confirms writes through device readback.
-It does not reapply old settings on reconnect. A failed or rejected change reports
-the headphone's actual state rather than treating an ACK as success.
-
-## Getting started
-
-1. Pair the headphones using Android's Bluetooth settings.
-2. [Install the phone app](#phone), open Sona Link and allow **Nearby devices**.
-3. Choose the paired headphones. Renamed headphones can be selected from the full
-   paired-device list when Android has cached their Sony service UUID.
-4. Tap a card heading to expand or collapse its controls. Noise control opens
-   by default. Expand the headphones card to access **Device details**.
-5. Optionally expand **Quick Settings** to add the four tiles.
-   On Android 12, add them using the Quick Settings panel's Edit action.
-
-If a mode reading times out after a change, the app asks for that reading
-once more. If the headphones still do not answer, the foreground app reopens
-the control connection and displays the actual settings without a popup.
-The interrupted command remains unconfirmed and is never repeated automatically.
-Pull down if the connection cannot be restored.
-
-The phone releases its control connection after the app and tiles are hidden
-and any active operation finishes. Tile actions use a temporary
-`connectedDevice` foreground service with an updating notification. It does not
-run a permanent background connection. Phone audio routing remains Android's job.
-
-## Wear OS companion
-
-The watch app supports **Wear OS 3+** and controls Noise, Listening mode and
-Connected devices **through the paired phone**. The phone owns headphone selection,
-Bluetooth permissions and the single RFCOMM session. EQ and audio-feature controls
-remain on the phone. Ambient level is previewed on the watch, then committed with
-Apply; mode and host actions are immediate and require confirmed readback.
-
-Three separate **Wear OS 7 widgets**—Noise, Listening mode and Devices—each support
-SMALL and LARGE sizes. ANC/Ambient and Background Music/Cinema toggle pairs are
-exclusive; switching the active toggle off restores Off or Standard. Devices
-shows the connected-host count and audio source and opens the full controls.
-When Wear OS requests the mode widgets or reports visibility, they share a
-read-only check of ANC and Cinema. Selected modes show a check mark and
-highlight. Both mode icons remain visible while updating or showing saved readings.
-The layout follows the height supplied by the watch. Wear OS may delay visibility events.
-The picker prefers LARGE. On round watches the two circular mode buttons sit
-above a Controls shortcut, which also shows sync or saved status. SMALL keeps
-both buttons available in a single row. Tap Devices to manage audio sources.
-
-The widgets use **Glance Wear 1.0.0-alpha24** and the documented Remote Compose
-dependency set. This API is alpha. Wear OS 7 and renderer APK
-`com.google.android.wearable.protolayout.renderer` **1.6.1+** are required;
-older watches use the watch app without legacy watch tiles. Phone Quick Settings
-tiles are unchanged. See [Google's widget setup](https://developer.android.com/training/wearables/widgets/get_started).
-
-The watch shows phone reachability and a battery gauge. It looks for the phone
-again while visible and on widget taps. Missing widget readings trigger a
-read-only sync. No command is queued for reconnection. On entry or
-reconnection, the visible detail screen requests its own readings if missing,
-unavailable or more than 30 seconds old. Home uses the phone's published state.
-Pulling down at the top requests all watch controls and battery status. An uncertain
-write is never automatically repeated. A stale widget tap refreshes the display
-and requires another tap before changing an externally changed mode.
-
-Install both APKs with the **same package name and certificate**. Watch setup,
-ADB installation and widget setup are in [the watch installation guide](docs/WEAR_OS_INSTALL.md).
-
 ## Gallery
-
-Clickable native test renders use fictional devices. Watch widgets are actual
-Glance/Remote Compose **renderer previews**. The Quick Settings image is a
-**presentation preview**, not a System UI capture. No screenshot establishes
-physical-headset compatibility. See [capture details and reproduction](screenshots/README.md).
 
 <table>
 <tr><th>Phone · light</th><th>Phone · dark</th><th>Connected devices</th></tr>

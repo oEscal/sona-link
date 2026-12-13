@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.core.graphics.ColorUtils
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.oescal.sony.protocol.*
 import io.github.oescal.sonydevicecenter.data.*
@@ -365,6 +366,38 @@ class UiRenderTest {
         compose.onNodeWithText("Bluetooth settings").assertIsDisplayed()
         save("narrow-bluetooth-off")
     }
+    @Test fun headphoneCardActionsStayLegibleInLightAndDarkThemes() {
+        var dark by mutableStateOf(false)
+        var state by mutableStateOf(connected)
+        compose.setContent { DeviceCenterTheme(dark = dark, dynamic = false) { DeviceCenterScreen(state, {}) } }
+        toggleCard("Headphones")
+        for (night in listOf(false, true)) {
+            compose.runOnIdle { dark = night }
+            assertButtonContrast("Device details")
+            save("headphone-details-${if (night) "dark" else "light"}")
+        }
+        compose.runOnIdle { state = connected.copy(pending = "Refreshing") }
+        compose.onNodeWithText("Device details").assertIsNotEnabled()
+        assertButtonContrast("Device details")
+        compose.runOnIdle { state = connected.copy(connection = Connection.CONNECTING, pending = "Connecting") }
+        assertButtonContrast("Cancel")
+        save("headphone-cancel-dark")
+        compose.runOnIdle { dark = false }
+        assertButtonContrast("Cancel")
+    }
+
+    private fun assertButtonContrast(label: String) {
+        val image = compose.onNodeWithText(label).assertIsDisplayed().captureToImage().asAndroidBitmap()
+        // Sample only the label and its fill, excluding the rounded edges and surrounding card.
+        val fill = image.getPixel(image.width / 2, image.height / 4)
+        val contrast = (image.height * 2 / 5..image.height * 3 / 5).maxOf { y ->
+            (image.width / 4..image.width * 3 / 4).maxOf { x ->
+                ColorUtils.calculateContrast(image.getPixel(x, y), fill)
+            }
+        }
+        check(contrast >= 4.5) { "$label contrast was $contrast:1" }
+    }
+
     @Test fun connectingCanBeCancelledWithoutADeviceRejection() {
         var action:UiAction?=null
         val connecting=AppState(access=Access.READY,selected=PairedHeadphone("11:22:33:44:55:66","WH-1000XM6"),

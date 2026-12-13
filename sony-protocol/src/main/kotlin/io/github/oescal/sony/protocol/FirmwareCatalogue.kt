@@ -76,7 +76,7 @@ object FirmwareCatalogue {
         val rows = text.trimEnd().lines()
         require(rows.size == models.size + 1 && rows.first().startsWith("v1 "))
         val published = LocalDate.parse(rows.first().substring(3))
-        require(published in today.minusDays(3)..today.plusDays(1))
+        require(published in today.minusWeeks(1)..today.plusDays(1))
         return models.associateWith { model ->
             val fields = rows[models.indexOf(model) + 1].split(' ')
             require(fields.size == 3 && fields[0] == model && validVersion(fields[1]))

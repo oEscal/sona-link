@@ -185,15 +185,16 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
                             Chevron(expanded)
                         }
                         if (state.connection == Connection.CONNECTING && state.pending != null && !reconnecting)
-                            TextButton(onClick = { onAction(UiAction.Cancel) }) { Text("Cancel") }
+                            HeadphoneCardButton("Cancel") { onAction(UiAction.Cancel) }
                         if (expanded) {
                             if (state.access != Access.READY) {
                                 Text(state.access.explanation, style = MaterialTheme.typography.bodyMedium)
                                 Button(onClick = { onAction(if (state.access == Access.PERMISSION) UiAction.Permission else UiAction.BluetoothSettings) }) {
                                     Text(if (state.access == Access.PERMISSION) "Allow Nearby devices" else "Bluetooth settings")
                                 }
-                            } else if (compactHeader) TextButton(onClick = { details = true }, enabled = state.pending == null) { Text("Device details") }
-                            else if (state.connection != Connection.CONNECTING) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            } else if (compactHeader) {
+                                HeadphoneCardButton("Device details", enabled = state.pending == null) { details = true }
+                            } else if (state.connection != Connection.CONNECTING) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { picker = true }, enabled = state.pending == null) { Text("Choose headphones") }
                                 if (state.selected != null) FilledTonalButton(onClick = { onAction(UiAction.Connect) }, enabled = state.pending == null) { Text("Connect") }
                             }
@@ -387,6 +388,18 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
             Text(notice, modifier = Modifier.heightIn(max = 400.dp).verticalScrollCompat(), style = MaterialTheme.typography.bodySmall)
         }, confirmButton = { TextButton(onClick = { licenses = false }) { Text("Close") } })
     }
+}
+
+@Composable
+private fun HeadphoneCardButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    // Invert the card's paired colors, even when dynamic primary and primaryContainer look alike.
+    Button(onClick = onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(
+        containerColor = colors.onPrimaryContainer,
+        contentColor = colors.primaryContainer,
+        disabledContainerColor = colors.primaryContainer,
+        disabledContentColor = colors.onPrimaryContainer
+    )) { Text(label) }
 }
 
 @Composable

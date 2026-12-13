@@ -35,7 +35,8 @@ class FirmwareCatalogueTest {
 
     @Test fun dateIntegrityAndMaliciousOrIncompleteContent() {
         val index = FirmwareCatalogue.encode(parse(fixture), today)
-        assertFails { FirmwareCatalogue.decode(index, today.plusDays(5)) }
+        assertEquals("3.1.5", FirmwareCatalogue.decode(index, today.plusDays(7)).getValue("WH-1000XM6").version)
+        assertFails { FirmwareCatalogue.decode(index, today.plusDays(8)) }
         assertFails { FirmwareCatalogue.decode(index.replace("3.1.5", "https://example.org"), today) }
         assertFails { FirmwareCatalogue.decode(index.replace("WH-1000XM6", "WF-1000XM6"), today) }
         assertFails { parse(entry("WH-1000XM6")) }

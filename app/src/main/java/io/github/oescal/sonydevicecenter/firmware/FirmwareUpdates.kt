@@ -29,6 +29,7 @@ import javax.net.ssl.HttpsURLConnection
 
 private const val INDEX = "https://raw.githubusercontent.com/oEscal/sony-device-center-android/firmware/firmware.txt"
 private const val DAY = 86_400_000L
+private const val WEEK = 7 * DAY
 private const val JOB = 4601
 private const val CHANNEL = "headphone-firmware"
 internal const val NOTICE = 4602
@@ -102,9 +103,10 @@ class FirmwareUpdates(private val context: Context, private val download: (Local
             ready.complete(Unit)
             val scheduler = context.getSystemService(JobScheduler::class.java)
             if (status.value != null) {
-                if (scheduler.getPendingJob(JOB) == null) {
+                // Replace the persisted daily job when upgrading an existing installation.
+                if (scheduler.getPendingJob(JOB)?.intervalMillis != WEEK) {
                     scheduler.schedule(JobInfo.Builder(JOB, ComponentName(context, FirmwareJob::class.java))
-                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(DAY).build())
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(WEEK).build())
                 }
                 if (installed != null) scope.launch { refresh() }
             } else if (scheduler.getPendingJob(JOB) != null) scheduler.cancel(JOB)
@@ -137,13 +139,14 @@ class FirmwareUpdates(private val context: Context, private val download: (Local
         if (status.value == null || !lock.tryLock()) return
         try {
             val now = System.currentTimeMillis()
-            val interval = if (prefs.getBoolean("failed", false)) 3_600_000L else DAY - 3_600_000L
-            if (!force && now - prefs.getLong("attempt", 0) in 0 until interval) return
+            if (!force && now - prefs.getLong("attempt", 0) in 0 until WEEK) return
             setChecking(true)
             try {
                 val today = LocalDate.now(ZoneOffset.UTC)
-                val text = download(today)
-                FirmwareCatalogue.decode(text, today)
+                val releases = FirmwareCatalogue.decode(download(today), today)
+                // A valid weekly index may already be six days old when the phone checks.
+                // Date the local snapshot from this check, keeping the actual release dates.
+                val text = FirmwareCatalogue.encode(releases, today)
                 currentCoroutineContext().ensureActive()
                 prefs.edit { putString("index", text).putBoolean("failed", false).putLong("attempt", now) }
             } catch (e: Exception) {

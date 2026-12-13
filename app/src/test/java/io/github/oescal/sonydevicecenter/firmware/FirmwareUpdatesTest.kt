@@ -4,18 +4,21 @@ import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
 import android.widget.FrameLayout
+import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import io.github.oescal.sony.protocol.*
 import io.github.oescal.sonydevicecenter.data.*
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
@@ -39,6 +42,37 @@ class FirmwareUpdatesTest {
         FirmwareRelease(it, version, today.minusDays(1))
     }, today)
     private fun grant() { shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS) }
+
+    @Test fun automaticChecksWaitAWeekEvenAfterFailureAndManualChecksBypassTheWait() = runBlocking {
+        val prefs = context.getSharedPreferences("firmware", Application.MODE_PRIVATE)
+        val previousWeek = FirmwareCatalogue.encode(FirmwareCatalogue.models.associateWith {
+            FirmwareRelease(it, "3.1.5", today.minusDays(30))
+        }, today.minusDays(6))
+        var calls = 0
+        val updates = FirmwareUpdates(context) {
+            if (++calls == 2) error("offline")
+            previousWeek
+        }
+        updates.select("a", model, "3.0.0")
+        updates.refresh()
+        val saved = FirmwareCatalogue.decode(prefs.getString("index", null)!!, today.plusDays(6))
+        assertEquals(today.minusDays(30), saved.getValue(model).date)
+        fun daysSinceAttempt(days: Long) {
+            prefs.edit { putLong("attempt", System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days)) }
+        }
+        daysSinceAttempt(6)
+        updates.refresh()
+        assertEquals(1, calls)
+        daysSinceAttempt(7)
+        updates.refresh()
+        assertTrue(updates.status.value!!.failed)
+        daysSinceAttempt(2)
+        updates.refresh()
+        assertEquals(2, calls)
+        updates.refresh(force = true)
+        assertEquals(3, calls)
+        assertFalse(updates.status.value!!.failed)
+    }
 
     @Test fun dismissSurvivesRestartAndIsScopedToDeviceAndRelease() = runBlocking {
         grant()
@@ -119,10 +153,16 @@ class FirmwareUpdatesTest {
         states.value = states.value.copy(connection = Connection.CONNECTED,
             headphone = HeadphoneState(model = model, firmware = "3.0.0"))
         runCurrent()
-        assertTrue(scheduler.allPendingJobs.single().isPeriodic)
-        assertTrue(scheduler.allPendingJobs.single().isPersisted)
+        val weekly = scheduler.allPendingJobs.single()
+        assertTrue(weekly.isPeriodic)
+        assertTrue(weekly.isPersisted)
+        assertEquals(TimeUnit.DAYS.toMillis(7), weekly.intervalMillis)
+        scheduler.schedule(JobInfo.Builder(weekly.id, weekly.service)
+            .setPersisted(true).setPeriodic(TimeUnit.DAYS.toMillis(1)).build())
+        assertEquals(TimeUnit.DAYS.toMillis(1), scheduler.allPendingJobs.single().intervalMillis)
         states.value = states.value.copy(connection = Connection.DISCONNECTED, headphone = HeadphoneState())
         runCurrent()
+        assertEquals(TimeUnit.DAYS.toMillis(7), scheduler.allPendingJobs.single().intervalMillis)
         assertTrue(updates.status.value!!.banner)
         states.value = AppState()
         runCurrent()
