@@ -1,15 +1,91 @@
-# Sony Device Center for Android
+# Device Center for Android
 
-A native Kotlin / Jetpack Compose controller for Sony headphones. Designed around
-the **WH-1000XM6**, with conservative V1/V2 compatibility for other Sony models.
-Android **12 or newer** is required on the phone. Headphone control works locally
-without an account. The optional Wear OS companion uses Google Play services'
-Data Layer through a paired phone.
+**An unofficial, open-source app for Sony headphones.** This project is
+independently developed and has no affiliation with or endorsement from Sony.
+
+Control noise cancellation, listening modes and equalizer settings locally
+on **Android 12 or later**, without an account. The optional Wear OS companion
+uses Google Play services' Data Layer through your paired phone.
+
+**Have a different model?** I built this around the **WH-1000XM6** and welcome
+testers with any other Sony headphones or earbuds, including models missing
+from the [compatibility table](#architecture-and-compatibility).
+[Open an issue](https://github.com/oEscal/sony-device-center-android/issues/new)
+with your model, firmware, Android and app versions, and which controls worked
+or failed. A successful connection report helps too. Please leave out Bluetooth
+addresses, device names and serial numbers.
+
+[![Android verification](https://github.com/oEscal/sony-device-center-android/actions/workflows/android.yml/badge.svg)](https://github.com/oEscal/sony-device-center-android/actions/workflows/android.yml)
+
+## Download and install
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/oEscal/sony-device-center-android"><img src="docs/assets/badge_obtainium.png" alt="Get Device Center on Obtainium" height="72"></a>
+
+Choose **both APKs from the same [GitHub release](https://github.com/oEscal/sony-device-center-android/releases)**.
+The watch app is optional and installs separately.
+
+| Device | Latest stable download | Requirements |
+| --- | --- | --- |
+| Phone | [sony-device-center.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sony-device-center.apk) | Android 12+ |
+| Watch | [sony-device-center-wear.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sony-device-center-wear.apk) | Wear OS 3+ with a paired Android phone and Google Play services. Widgets require Wear OS 7. |
+
+These links work after the first stable release. For a private repository,
+sign in with an account that has access. If Obtainium cannot access the release,
+download the APKs from GitHub in your browser. Before the first release you can
+[build from source](#build).
+
+### Phone
+
+- **Obtainium** · Install [Obtainium](https://obtainium.imranr.dev/), open the button above on your phone,
+  and choose **Add app**. Set the APK filter to `^sony-device-center\.apk$` so
+  updates select the phone APK. Tap **Install** and approve the Android prompt.
+- **Manual install** · Download `sony-device-center.apk` and `SHA256SUMS` from
+  the release. Compare the APK's SHA-256 with its entry, then open the APK.
+  If prompted, allow your browser or file manager to install apps from this source.
+
+Open Device Center, allow **Nearby devices**, and select your [paired headphones](#getting-started).
+
+### Wear OS watch
+
+1. Download `sony-device-center-wear.apk` and `SHA256SUMS` from the same release
+   on your computer. Verify the watch APK checksum and install
+   [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools).
+2. Connect your computer and watch to the same Wi-Fi network. On the watch,
+   enable **Developer options → ADB debugging → Wireless debugging**, then
+   choose **Pair new device**. See the [watch guide](docs/WEAR_OS_INSTALL.md#install)
+   for setup and older watches.
+3. In the download folder, replace the placeholders below with the watch's
+   addresses and ports. Enter the pairing code when prompted. Use the main
+   Wireless debugging screen for the connection port. Copy the watch identifier
+   from `adb devices` for `WATCH_SERIAL`.
+
+```sh
+adb pair WATCH_IP:PAIRING_PORT
+adb connect WATCH_IP:DEBUGGING_PORT
+adb devices
+adb -s WATCH_SERIAL install -r sony-device-center-wear.apk
+adb disconnect WATCH_IP:DEBUGGING_PORT
+```
+
+4. Turn off wireless debugging and open Device Center on the watch.
+   When Obtainium updates the phone, install the matching watch APK using
+   the same steps. Both apps must use the same signing certificate.
+
+## How big is the app?
+
+The signed **Device Center 0.1.0 phone APK** measured **2.78 MiB**
+(2,914,899 bytes) in a local release build. The optional watch APK measured
+3.06 MiB and installs separately.
+
+For comparison, [Sony | Sound Connect 13.3.1 on APKMirror](https://www.apkmirror.com/apk/sony-corporation/sony-headphones-connect/sony-sound-connect-13-3-1-release/sony-sound-connect-13-3-1-android-apk-download/)
+lists a 99.94 MiB base APK and a 111.92 MiB bundle including device-specific
+files. Our phone APK is about **97% smaller than the base APK**. These figures
+compare package files. Google Play downloads vary by device, installed storage
+can differ, and the two apps offer different features.
 
 ## Protocol sources
 
-The primary reference is **[marconvcm/sony-device-center](https://github.com/marconvcm/sony-device-center)**,
-inspected at [revision 897022b041b7b312f6ccbd6956e5f0c6e6e76b57](https://github.com/marconvcm/sony-device-center/tree/897022b041b7b312f6ccbd6956e5f0c6e6e76b57).
+The primary reference is **[marconvcm/sony-device-center](https://github.com/marconvcm/sony-device-center)**.
 Its desktop protocol library and tests supplied the framing, checksums, ACKs,
 V1/V2 commands, model profiles, noise control and EQ behavior ported into Kotlin.
 See its [protocol sources](https://github.com/marconvcm/sony-device-center/tree/897022b041b7b312f6ccbd6956e5f0c6e6e76b57/libs/sony-protocol).
@@ -71,7 +147,7 @@ the headphone's actual state rather than treating an ACK as success.
 ## Getting started
 
 1. Pair the headphones using Android's Bluetooth settings.
-2. Install the debug APK, open Device Center and allow **Nearby devices**.
+2. [Install the phone app](#phone), open Device Center and allow **Nearby devices**.
 3. Choose the paired headphones. Renamed headphones can be selected from the full
    paired-device list when Android has cached their Sony service UUID.
 4. Tap a card heading to expand or collapse its controls. Noise control opens
@@ -191,11 +267,15 @@ This runs build-tool checks, protocol/shared/phone/watch tests, debug/release li
 and builds both applications and their instrumentation test APKs. Debug APKs are
 `app/build/outputs/apk/debug/app-debug.apk` and
 `wear/build/outputs/apk/debug/wear-debug.apk`. For final signed APKs, configure
-your signing environment and run `./tools/build_release.sh`; it verifies the
+your signing environment and run `./tools/build_release.sh`. It verifies
 both certificates and writes `dist/sony-device-center.apk` and
 `dist/sony-device-center-wear.apk` with signing reports and checksums. See
 [release build instructions](docs/RELEASING.md) and
 [the signing environment example](tools/release.env.example).
+
+GitHub checks branch pushes and pull requests, including phone and watch
+emulator tests. A version tag runs the same checks before signing and attaching
+both APKs to a GitHub Release. See [publishing a version](docs/RELEASING.md#github-releases).
 
 The wrapper downloads
 checksum-pinned Gradle 9.9.4. AGP 9.5.3 uses its bundled Kotlin 2.2.10, with the
@@ -278,5 +358,5 @@ For runtime/device acceptance, follow [the hardware checklist](docs/HARDWARE_TES
 The completed local checks and remaining device checks are recorded in
 [local validation](docs/VALIDATION.md).
 
-Independent project; not affiliated with Sony. See [LICENSE](LICENSE) and
-[upstream attribution](THIRD_PARTY_NOTICES.md).
+Sony is a registered trademark of Sony Group Corporation.
+See [LICENSE](LICENSE) and [upstream attribution](THIRD_PARTY_NOTICES.md).

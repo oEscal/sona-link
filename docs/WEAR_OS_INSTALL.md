@@ -1,6 +1,6 @@
 # Watch installation and widgets
 
-The watch requires a paired Android phone running Sony Device Center. Bluetooth
+The watch requires a paired Android phone running Device Center. Bluetooth
 control and headphone selection stay on the phone. The watch does not connect
 directly to the headset. Google Play services and Wear OS Data Layer must work
 between the phone and watch; both applications must have the same package name
@@ -8,28 +8,45 @@ and signing certificate. See [Data Layer requirements](https://developer.android
 
 ## Install
 
-1. Build both debug applications with `./build.sh`, or build both releases with
-   `./tools/build_release.sh`. Install matching debug/debug or release/release
-   APKs. Do not mix certificates.
-2. Install the phone APK, grant Nearby devices, pair in Android Bluetooth settings,
-   select the headphones and confirm that the phone controls work.
-3. Enable developer options and wireless debugging on the watch. Pair ADB using
-   the pairing address/port shown by the watch, then connect using its debugging
-   address/port. These ports can differ.
+1. [Install the phone app](../README.md#phone), grant Nearby devices and confirm
+   that you can control the headphones on the phone.
+2. On your computer, open the matching [GitHub release](https://github.com/oEscal/sony-device-center-android/releases).
+   Under **Assets**, download `sony-device-center-wear.apk` and `SHA256SUMS`.
+   Compare the SHA-256 of the APK with its entry in `SHA256SUMS`. On Linux run
+   `sha256sum sony-device-center-wear.apk`, on macOS use `shasum -a 256 sony-device-center-wear.apk`,
+   or in PowerShell use `Get-FileHash sony-device-center-wear.apk`.
+3. Extract [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools),
+   add the folder to your PATH and open a terminal in the download folder.
+   Connect the computer and watch to the same trusted Wi-Fi network.
+4. On the watch, open **Settings → System → About → Versions** and tap the
+   build number seven times. Menu names vary by manufacturer. In **Developer
+   options**, enable **ADB debugging** and **Wireless debugging**.
+5. Select **Pair new device**. Use its IP address and port for `adb pair` and
+   enter the code shown on the watch. Return to the Wireless debugging screen
+   for the IP address and port for `adb connect`. Older watches that show only
+   **Debug over Wi-Fi** can skip `adb pair` and use the displayed address directly.
+   Approve the connection on the watch. Replace `WATCH_SERIAL` with the watch
+   identifier from `adb devices`.
 
 ```sh
 adb pair WATCH_IP:PAIRING_PORT
 adb connect WATCH_IP:DEBUGGING_PORT
 adb devices
-adb -s PHONE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s WATCH_SERIAL install -r wear/build/outputs/apk/debug/wear-debug.apk
+adb -s WATCH_SERIAL install -r sony-device-center-wear.apk
+adb disconnect WATCH_IP:DEBUGGING_PORT
 ```
 
-For release builds, substitute `dist/sony-device-center.apk` and
-`dist/sony-device-center-wear.apk`. Replacing a different signing identity requires
-uninstalling that installation first, removing its local settings.
+After `Success`, turn off debugging on the watch. For updates repeat the install
+with the matching watch APK. The `-r` option preserves settings when the signing
+key matches. A signature conflict can occur when switching between local debug
+and release builds. Uninstalling deletes the affected app's local settings.
 
-Open Sony Device Center on the watch and choose Noise control, Listening mode or
+For development, build with `./build.sh` and use
+`app/build/outputs/apk/debug/app-debug.apk` on the phone and
+`wear/build/outputs/apk/debug/wear-debug.apk` on the watch. For local signed
+builds, use both APKs from `dist/`. See [Google's Wear OS debugging guide](https://developer.android.com/training/wearables/get-started/debugging).
+
+Open Device Center on the watch and choose Noise control, Listening mode or
 Connected devices. Each detail screen checks its own reading on entry or
 reconnection. It skips automatic reads for available values up to 30 seconds
 old. Home uses the latest published state. Pull down at the top to check all watch

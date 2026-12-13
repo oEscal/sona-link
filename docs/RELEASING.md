@@ -1,10 +1,82 @@
-# Building the final APK
+# Building and releasing the phone and watch APKs
 
-The workflow follows CP Companion's `build.sh` and `tools/build_release.sh`:
-verify the project, build the APK, and check its signer against a known SHA-256
-certificate fingerprint before placing it in `dist/`.
+## GitHub releases
 
-## Prerequisites
+[Android verification](../.github/workflows/android.yml) runs on branch pushes,
+pull requests, merge queues, non-version tags and manual runs. It checks source
+files, secrets, the Gradle wrapper, screenshots, release tooling, tests, lint
+and builds. Emulator jobs cover Android APIs 31 and 36 and Wear OS APIs 30 and
+37, including small and large round watches. Download the reports and debug
+builds from the Actions run for troubleshooting.
+
+[Release APKs](../.github/workflows/release.yml) runs the same checks on the
+commit behind a `v*` tag before signing. Only the signing job uses the
+`release` environment. Only the publication job receives `contents: write`.
+The built-in GitHub token publishes the release.
+
+### One-time GitHub configuration
+
+1. In **Settings → Environments**, create `release`. Restrict access to trusted
+   releases and reviewers where your GitHub plan permits. Protect `v*` tags
+   from unauthorized creation or changes. A tagged commit controls the code
+   that runs in the signing job.
+2. Keep the existing Android release key. Configure the following environment
+   secrets and variable. If environments are unavailable, repository Actions
+   settings support the same names. Only grant write access to trusted maintainers.
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `SONY_RELEASE_KEYSTORE_BASE64` | Secret | Existing signing keystore encoded as a single line of Base64 |
+| `SONY_RELEASE_STORE_PASSWORD` | Secret | Keystore password |
+| `SONY_RELEASE_KEY_ALIAS` | Secret | Signing key alias |
+| `SONY_RELEASE_KEY_PASSWORD` | Optional secret | Key password if different from the store password |
+| `SONY_RELEASE_CERT_SHA256` | Variable | SHA-256 of the signing certificate from `keytool`, as described below |
+
+With GitHub CLI authenticated in this repository, the following commands
+read the local keystore and prompt for the other values. Skip the key
+password command if it matches the store password. Never commit signing material.
+
+```sh
+base64 < /absolute/private/path/sony-device-center.p12 | tr -d '\r\n' | gh secret set SONY_RELEASE_KEYSTORE_BASE64 --env release
+gh secret set SONY_RELEASE_STORE_PASSWORD --env release
+gh secret set SONY_RELEASE_KEY_ALIAS --env release
+gh secret set SONY_RELEASE_KEY_PASSWORD --env release
+gh variable set SONY_RELEASE_CERT_SHA256 --env release --body 'REPLACE_WITH_CERTIFICATE_SHA256'
+```
+
+### Publish a version
+
+1. In [build.gradle.kts](../build.gradle.kts), set `sonyVersionName` and
+   increase `sonyVersionCode` for every update, including prereleases. Both
+   APKs share these values. Update [the release notes](RELEASE_NOTES.md),
+   commit the changes and push the reviewed commit.
+2. Tag that commit. For example, with `sonyVersionName` set to `0.1.0`,
+   the following commands **publish automatically** once the checks pass.
+
+```sh
+git tag -a v0.1.0 -m "Device Center 0.1.0"
+git push origin refs/tags/v0.1.0
+```
+
+3. Check **Actions → Release APKs**. Approve the signing environment if
+   configured. The workflow verifies the tag, package name, device type,
+   version and signing certificate. Under **Releases → Assets**, expect both
+   APKs, two signing reports, `sony-device-center-v0.1.0-source.tar.gz` and
+   `SHA256SUMS`. The archive contains the tagged source. Run
+   `sha256sum --check SHA256SUMS` in a folder containing all six files.
+
+Use `v0.1.0-alpha.1`, `v0.1.0-beta.1` or `v0.1.0-rc.1` for prereleases.
+The tag must match the shared version name, allowing these suffixes on a plain
+version. Prefer including the suffix in the version name for testing updates.
+
+For an **existing tag**, choose **Actions → Release APKs → Run workflow** and
+enter the tag. Manual runs default to a draft. Clear the draft option to
+publish. A retry can refresh assets on a draft. Published versions are
+protected against replacement, so use a new version for corrections.
+
+## Local release builds
+
+### Prerequisites
 
 - JDK 21, Python 3 and Bash; Gradle is downloaded by the checksum-pinned wrapper.
 - Android SDK platform `platforms;android-37.1` and Build Tools `build-tools;37.0.0`.
@@ -17,7 +89,7 @@ export JAVA_HOME=/absolute/path/to/jdk-21
 export ANDROID_HOME=/absolute/path/to/android-sdk
 ```
 
-## Configure signing once
+### Configure signing once
 
 Copy [tools/release.env.example](../tools/release.env.example) outside the
 repository, fill it in, and restrict it to your user (`chmod 600`). The release
@@ -47,7 +119,7 @@ keytool -genkeypair -v -storetype PKCS12 \
 Keytool prompts for the password and certificate details. Keep this key and its
 password backed up; a different key will not update existing installations.
 
-## Build
+### Build
 
 From the repository root:
 
@@ -83,7 +155,7 @@ Provide a single-line base64 string as a secret, never both inputs. Its temporar
 decoded file is deleted when the script exits. This repository's regular CI uses
 unsigned release builds and does not require signing secrets.
 
-## Verification without signing credentials
+### Verification without signing credentials
 
 ```sh
 ./build.sh
