@@ -42,7 +42,14 @@ def check_ref(ref, version):
     if not re.fullmatch("refs/tags/v" + re.escape(version) + suffix, ref):
         raise ValueError(f"Expected a version tag matching v{version}")
     sha = git("rev-parse", "HEAD")
-    if git("rev-parse", "--verify", ref + "^{commit}") != sha:
+    try:
+        tagged_sha = git("rev-parse", "--verify", "--quiet", ref + "^{commit}")
+    except subprocess.CalledProcessError as error:
+        raise ValueError(
+            f"{ref} is missing or does not resolve to a commit in this checkout. "
+            "Check that the tag still exists on GitHub and was fetched."
+        ) from error
+    if tagged_sha != sha:
         raise ValueError("Tag does not point to the checked-out commit")
     if git("status", "--porcelain"):
         raise ValueError("Commit all source changes before release")

@@ -88,8 +88,15 @@ Use `v1.0.0-alpha.1`, `v1.0.0-beta.1` or `v1.0.0-rc.1` for prereleases.
 The tag must match the shared version name, allowing these suffixes on a plain
 version. Prefer including the suffix in the version name for testing updates.
 
-If a job fails, inspect the logs and rerun failed jobs after resolving the
-problem. Keep the tag on the tested commit. For an **existing tag**, you can
+The branch and tag have independent verification runs. If a repository
+download fails, retry the failed jobs in the affected run. Keep the tag on
+GitHub throughout verification, signing and publication. If the tag disappears,
+check `git ls-remote --tags origin refs/tags/v1.0.0` and compare
+`git rev-parse 'v1.0.0^{commit}'` with the commit verified in the release log.
+If the tag is absent remotely and you intend to resume the release, pushing
+the original local tag again starts a new release run. Never force-push it.
+
+For an **existing tag**, you can
 also choose **Actions → Release APKs → Run workflow** and
 enter the tag. Manual runs default to a draft. Clear the draft option to
 publish. A retry can refresh assets on a draft. Published versions are

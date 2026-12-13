@@ -65,6 +65,16 @@ class PrepareReleaseTest(unittest.TestCase):
             self.assertEqual(self.output.read_text().splitlines(),
                              [f"tag={tag}", "sha=" + self.git("rev-parse", "HEAD"), f"prerelease={prerelease}"])
 
+    def test_tag_removed_after_verification_stops_packaging(self):
+        self.assertEqual(0, self.prepare().returncode)
+        self.output.unlink()
+        self.git("tag", "-d", "v1.2.3")
+        result = self.prepare("v1.2.3", "--package")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("refs/tags/v1.2.3 is missing", result.stderr)
+        self.assertFalse(self.output.exists())
+        self.assertFalse((self.dist / "SHA256SUMS").exists())
+
     def test_invalid_missing_mismatched_and_moved_tags_fail(self):
         for tag in ("v1.2.3-beta.0", "v1.2.3\nsha=other", "v1.2.3-alpha.1", "v1.2.4"):
             self.assertNotEqual(0, self.prepare(tag).returncode)
