@@ -12,9 +12,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import io.github.oescal.sony.protocol.FirmwareCatalogue
 import io.github.oescal.sonydevicecenter.data.*
 import io.github.oescal.sonydevicecenter.tiles.*
 import io.github.oescal.sonydevicecenter.ui.*
@@ -23,6 +27,8 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val controller get() = (application as SonyApplication).controller
+    private val firmware get() = (application as SonyApplication).firmware
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { firmware.render() }
     private val section = MutableStateFlow("")
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         lifecycleScope.launch { controller.onVisible() }
@@ -34,11 +40,25 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by controller.state.collectAsStateWithLifecycle()
             val target by section.collectAsStateWithLifecycle()
-            DeviceCenterTheme { DeviceCenterScreen(state, ::handle, target) }
+            val status by firmware.status.collectAsStateWithLifecycle()
+            val selected = status?.takeIf { it.address == state.selected?.address }
+            LaunchedEffect(selected?.address, state.connection, state.pending) {
+                if (Build.VERSION.SDK_INT >= 33 && selected != null && !selected.notifications &&
+                    state.connection == Connection.CONNECTED && state.pending == null &&
+                    !getPreferences(MODE_PRIVATE).getBoolean("askedFirmware", false)) {
+                    requestAlerts()
+                }
+            }
+            DeviceCenterTheme { DeviceCenterScreen(state, ::handle, target, selected) }
         }
     }
     override fun onStart() {
         super.onStart()
+        (application as SonyApplication).applicationScope.launch {
+            firmware.awaitReady()
+            firmware.render()
+            firmware.refresh()
+        }
         lifecycleScope.launch { controller.onVisible() }
     }
     override fun onStop() { if (!isChangingConfigurations) controller.onHidden(); super.onStop() }
@@ -53,8 +73,36 @@ class MainActivity : ComponentActivity() {
             else -> ""
         }
     }
+    private fun requestAlerts() {
+        val prefs = getPreferences(MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && (!prefs.getBoolean("askedFirmware", false) ||
+                shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+            prefs.edit { putBoolean("askedFirmware", true) }
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+    }
+
+    private fun open(intent: Intent) {
+        try { startActivity(intent) }
+        catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(this, "No app can open this link.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun handle(action: UiAction) {
         when (action) {
+            is UiAction.DiscardFirmware -> firmware.discard(action.shown)
+            UiAction.CheckFirmware -> (application as SonyApplication).applicationScope.launch { firmware.refresh(force = true) }
+            UiAction.EnableAlerts -> requestAlerts()
+            UiAction.SoundConnect -> open(packageManager.getLaunchIntentForPackage("com.sony.songpal.mdr")
+                ?: Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=com.sony.songpal.mdr".toUri()))
+            is UiAction.ReleaseNotes -> {
+                val model = FirmwareCatalogue.model(action.model) ?: return
+                val slug = if (model == "WF-LS900N") "linkbuds-s" else model.lowercase()
+                open(Intent(Intent.ACTION_VIEW, "https://www.sony.co.uk/electronics/support/wireless-headphones-bluetooth-headphones/$slug/downloads".toUri()))
+            }
             UiAction.Permission -> permission.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
             UiAction.BluetoothSettings -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             is UiAction.AddTile -> addTile(action.toggle)

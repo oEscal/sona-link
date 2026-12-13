@@ -1,9 +1,9 @@
-## Device Center
+## Sona Link
 
 An unofficial, independent app for Sony headphones. This project has no affiliation with or endorsement from Sony.
 
-- **Phone** · Download `sony-device-center.apk` for Android 12 or later.
-- **Watch** · Download `sony-device-center-wear.apk` for Wear OS 3 or later.
+- **Phone** · Download `sona-link.apk` for Android 12 or later.
+- **Watch** · Download `sona-link-wear.apk` for Wear OS 3 or later.
   Wear widgets require Wear OS 7.
 
 Use both APKs from this release. Open the phone app first, grant Nearby devices

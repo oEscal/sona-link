@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -32,12 +33,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.oescal.sony.protocol.*
 import io.github.oescal.sonydevicecenter.R
+import io.github.oescal.sonydevicecenter.firmware.FirmwareStatus
 import io.github.oescal.sonydevicecenter.data.*
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 sealed interface UiAction {
+    data class DiscardFirmware(val shown: FirmwareStatus) : UiAction
+    data class ReleaseNotes(val model: String) : UiAction
+    data object CheckFirmware : UiAction
+    data object SoundConnect : UiAction
+    data object EnableAlerts : UiAction
     data object Permission : UiAction
     data object BluetoothSettings : UiAction
     data object Connect : UiAction
@@ -63,7 +70,10 @@ sealed interface UiAction {
 }
 
 @Composable
-fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: String = "") {
+fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: String = "",
+                       firmware: FirmwareStatus? = null) {
+    var showUpdate by rememberSaveable(firmware?.address) { mutableStateOf(false) }
+    val banner = firmware?.banner == true
     var picker by rememberSaveable { mutableStateOf(false) }
     var details by rememberSaveable { mutableStateOf(false) }
     var expandedHosts by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -88,10 +98,14 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
     val showReadIssues = connected && state.pending == null && !state.enriching
     val enabled = connected && state.pending == null && state.access == Access.READY
     val hasListening = headphone.listeningMode != null || headphone.listeningFeatures?.isNotEmpty() == true
-    LaunchedEffect(section, compactHeader, noise != null, hasListening) {
+    LaunchedEffect(section, banner) {
+        // The lazy grid anchors the previously visible card when a new first item arrives.
+        if (banner && (section == "firmware" || grid.firstVisibleItemIndex <= 1)) grid.scrollToItem(0)
+    }
+    LaunchedEffect(section, compactHeader, noise != null, hasListening, banner) {
         if (compactHeader) when {
-            section == "listening" && hasListening -> grid.animateScrollToItem(2)
-            section == "noise" && noise != null -> grid.animateScrollToItem(1)
+            section == "listening" && hasListening -> grid.animateScrollToItem(if (banner) 3 else 2)
+            section == "noise" && noise != null -> grid.animateScrollToItem(if (banner) 2 else 1)
         }
     }
     LaunchedEffect(state.error) {
@@ -104,7 +118,7 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
     }
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Device Center", fontWeight = FontWeight.SemiBold) }, actions = {
+            TopAppBar(title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold) }, actions = {
                 if (state.selected != null) IconButton(onClick = { confirm = UiAction.PowerOff },
                     enabled = enabled && live.powerOffSupported) {
                     Icon(painterResource(R.drawable.ic_power), "Power off")
@@ -125,6 +139,9 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (firmware != null && banner) item(span = { GridItemSpan(maxLineSpan) }, key = "firmware-alert") {
+                FirmwareBanner(firmware, { showUpdate = true }, { onAction(UiAction.DiscardFirmware(firmware)) })
+            }
             if (!connected && state.selected == null) item(span = { GridItemSpan(maxLineSpan) }, key = "intro") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("YOUR SOUND, SIMPLIFIED", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -295,6 +312,9 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
                     TextButton(onClick = { onAction(UiAction.BluetoothSettings) }) { Text("Open Bluetooth settings") }
                 }
             }
+            if (firmware != null) item(key = "firmware") {
+                Section("Firmware", firmware.summary) { FirmwareDetails(firmware, onAction) }
+            }
             item(span = { GridItemSpan(maxLineSpan) }, key = "tiles") {
                 Section("Quick Settings", "Add headphone tiles") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -321,6 +341,10 @@ fun DeviceCenterScreen(state: AppState, onAction: (UiAction) -> Unit, section: S
                 Text(if (power) "Turn off" else "Start pairing")
             } }, dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } })
     }
+    if (showUpdate && firmware != null) AlertDialog(
+        onDismissRequest = { showUpdate = false }, title = { Text("Firmware") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { FirmwareDetails(firmware, onAction) } },
+        confirmButton = { TextButton(onClick = { showUpdate = false }) { Text("Close") } })
     if (details && state.selected != null) AlertDialog(onDismissRequest = { details = false },
         title = { Text("Device details") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

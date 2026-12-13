@@ -1,5 +1,7 @@
 <resources>
-    <string name="app_name">Device Center</string>
+    <string name="app_name">Sona Link</string>
+    <string name="tile_open_app">Open %1$s to connect and try again.</string>
+    <string name="tile_permission">Allow Nearby devices in %1$s, then try again.</string>
     <string name="noise_tile">Noise cancelling</string>
     <string name="ambient_tile">Ambient</string>
     <string name="listening_tile">Background music</string>

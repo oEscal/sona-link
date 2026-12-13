@@ -58,7 +58,7 @@ jobs:
             */build/ui-previews/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sony-device-center-debug-phone-and-watch
+          name: sona-link-debug-phone-and-watch
           if-no-files-found: error
           retention-days: 7
           path: |

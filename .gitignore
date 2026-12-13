@@ -45,3 +45,6 @@ google-services.json
 *.hprof
 
 install.sh
+
+# IDE output mirroring Kotlin sources
+/sony-protocol/bin/

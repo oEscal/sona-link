@@ -82,11 +82,11 @@ jobs:
           if-no-files-found: error
           overwrite: true
           path: |
-            dist/sony-device-center.apk
-            dist/sony-device-center-wear.apk
+            dist/sona-link.apk
+            dist/sona-link-wear.apk
             dist/SIGNING_CERTIFICATE.txt
             dist/WEAR_SIGNING_CERTIFICATE.txt
-            dist/sony-device-center-${{ needs.resolve.outputs.tag }}-source.tar.gz
+            dist/sona-link-${{ needs.resolve.outputs.tag }}-source.tar.gz
             dist/SHA256SUMS
 
   publish:
@@ -115,9 +115,9 @@ jobs:
           test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
           cd dist
           sha256sum --check --strict SHA256SUMS
-          assets=(sony-device-center.apk sony-device-center-wear.apk SIGNING_CERTIFICATE.txt
-                  WEAR_SIGNING_CERTIFICATE.txt "sony-device-center-$RELEASE_TAG-source.tar.gz" SHA256SUMS)
-          flags=(--title "Device Center $RELEASE_TAG" --notes-file ../docs/RELEASE_NOTES.md
+          assets=(sona-link.apk sona-link-wear.apk SIGNING_CERTIFICATE.txt
+                  WEAR_SIGNING_CERTIFICATE.txt "sona-link-$RELEASE_TAG-source.tar.gz" SHA256SUMS)
+          flags=(--title "Sona Link $RELEASE_TAG" --notes-file ../docs/RELEASE_NOTES.md
                  --verify-tag --prerelease="$PRERELEASE" --draft="$DRAFT")
           if existing=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft); then
             if [[ "$existing" != true ]]; then

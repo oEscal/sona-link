@@ -1,6 +1,6 @@
 # Watch installation and widgets
 
-The watch requires a paired Android phone running Device Center. Bluetooth
+The watch requires a paired Android phone running Sona Link. Bluetooth
 control and headphone selection stay on the phone. The watch does not connect
 directly to the headset. Google Play services and Wear OS Data Layer must work
 between the phone and watch; both applications must have the same package name
@@ -11,10 +11,10 @@ and signing certificate. See [Data Layer requirements](https://developer.android
 1. [Install the phone app](../README.md#phone), grant Nearby devices and confirm
    that you can control the headphones on the phone.
 2. On your computer, open the matching [GitHub release](https://github.com/oEscal/sony-device-center-android/releases).
-   Under **Assets**, download `sony-device-center-wear.apk` and `SHA256SUMS`.
+   Under **Assets**, download `sona-link-wear.apk` and `SHA256SUMS`.
    Compare the SHA-256 of the APK with its entry in `SHA256SUMS`. On Linux run
-   `sha256sum sony-device-center-wear.apk`, on macOS use `shasum -a 256 sony-device-center-wear.apk`,
-   or in PowerShell use `Get-FileHash sony-device-center-wear.apk`.
+   `sha256sum sona-link-wear.apk`, on macOS use `shasum -a 256 sona-link-wear.apk`,
+   or in PowerShell use `Get-FileHash sona-link-wear.apk`.
 3. Extract [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools),
    add the folder to your PATH and open a terminal in the download folder.
    Connect the computer and watch to the same trusted Wi-Fi network.
@@ -32,7 +32,7 @@ and signing certificate. See [Data Layer requirements](https://developer.android
 adb pair WATCH_IP:PAIRING_PORT
 adb connect WATCH_IP:DEBUGGING_PORT
 adb devices
-adb -s WATCH_SERIAL install -r sony-device-center-wear.apk
+adb -s WATCH_SERIAL install -r sona-link-wear.apk
 adb disconnect WATCH_IP:DEBUGGING_PORT
 ```
 
@@ -46,7 +46,7 @@ For development, build with `./build.sh` and use
 `wear/build/outputs/apk/debug/wear-debug.apk` on the watch. For local signed
 builds, use both APKs from `dist/`. See [Google's Wear OS debugging guide](https://developer.android.com/training/wearables/get-started/debugging).
 
-Open Device Center on the watch and choose Noise control, Listening mode or
+Open Sona Link on the watch and choose Noise control, Listening mode or
 Connected devices. Each detail screen checks its own reading on entry or
 reconnection. It skips automatic reads for available values up to 30 seconds
 old. Home uses the latest published state. Pull down at the top to check all watch

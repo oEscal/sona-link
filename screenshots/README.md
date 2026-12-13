@@ -7,6 +7,8 @@ captures. They do not establish hardware or paired Data Layer compatibility.
 | Images | Capture surface | Fixture |
 | --- | --- | --- |
 | phone-light, phone-dark, phone-devices | Native Compose render under Robolectric API 35 | UiRenderTest, WH-1000XM6, 82% |
+| firmware-banner, firmware-details | Native Compose render under Robolectric API 35 | UiRenderTest, WH-1000XM6 on 3.0.0 with 3.1.5 listed, before and after Discard |
+| firmware-notification | Android expanded notification RemoteViews under Robolectric API 35 | FirmwareUpdatesTest, same example using the posted notification, without the system shade |
 | phone-quick-settings-preview | Native Compose **presentation preview**, not System UI | Production TilePresentation, ANC + Cinema active |
 | watch-home, watch-noise, watch-listening, watch-devices | Native Wear Compose controls under Robolectric API 35, 227dp round configuration | WatchFixtures, Ambient 17, Background Music, Café |
 | widget-active-anc, widget-active-cinema | Glance Wear large round renderer previews | One fixture with ANC and Cinema active together |

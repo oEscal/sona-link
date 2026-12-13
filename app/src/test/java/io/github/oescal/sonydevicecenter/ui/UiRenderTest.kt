@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.oescal.sony.protocol.*
 import io.github.oescal.sonydevicecenter.data.*
+import io.github.oescal.sonydevicecenter.firmware.FirmwareStatus
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
@@ -29,6 +30,38 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class UiRenderTest {
+    @Test fun firmwareNoticeShowsDetailsAndDiscardKeepsCardAccessible() {
+        val device = connected.copy(headphone = connected.headphone.copy(firmware = "3.0.0"))
+        var firmware by mutableStateOf(FirmwareStatus(
+            device.selected!!.address, "WH-1000XM6", "3.0.0",
+            FirmwareRelease("WH-1000XM6", "3.1.5", java.time.LocalDate.of(2026, 6, 30)), notifications = true))
+        val actions = mutableListOf<UiAction>()
+        var loaded by mutableStateOf(false)
+        compose.setContent { DeviceCenterTheme(dark = true, dynamic = false) {
+            DeviceCenterScreen(device, {
+                actions += it
+                if (it is UiAction.DiscardFirmware) firmware = firmware.copy(dismissed = true)
+            }, firmware = if (loaded) firmware else null)
+        } }
+        compose.onNodeWithText("Discard").assertDoesNotExist()
+        compose.runOnIdle { loaded = true }
+        compose.onNodeWithText("Firmware 3.1.5 available").assertIsDisplayed()
+        save("firmware-banner")
+        compose.onNodeWithText("View update").performClick()
+        compose.onNodeWithText("Latest listed · 3.1.5").assertIsDisplayed()
+        compose.onNodeWithText("Open Sound Connect").performClick()
+        compose.onNodeWithText("Sony release notes").performClick()
+        compose.onNodeWithText("Check for updates").performClick()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        compose.onNodeWithText("View update").assertDoesNotExist()
+        toggleCard("Firmware")
+        compose.onNodeWithText("Latest listed · 3.1.5").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Check for updates").performScrollTo().assertIsDisplayed()
+        save("firmware-details")
+        assertEquals(listOf(UiAction.SoundConnect, UiAction.ReleaseNotes("WH-1000XM6"), UiAction.CheckFirmware,
+            UiAction.DiscardFirmware(firmware.copy(dismissed = false))), actions)
+    }
     @get:Rule val compose = createComposeRule()
     private val connected = AppState(access = Access.READY, connection = Connection.CONNECTED,
         selected = PairedHeadphone("11:22:33:44:55:66", "WH-1000XM6"),

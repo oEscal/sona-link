@@ -38,10 +38,10 @@ controllers before the baseline test. Pair using Android settings.
    NC and Ambient must be mutually exclusive; tapping the active tile sets Off.
    Background Music and Cinema must be mutually exclusive; tapping the active
    tile restores Standard. Keep the saved ambient level and Background room.
-   With Device Center closed, alternate Cinema and Noise cancelling four
+   With Sona Link closed, alternate Cinema and Noise cancelling four
    times. Close the shade during a request and reopen it. Both tiles should
    remain tappable without opening the app. Repeat after a failed read.
-   Enable ANC and Cinema outside Device Center. Open Quick Settings with the
+   Enable ANC and Cinema outside Sona Link. Open Quick Settings with the
    app closed, then open both watch widgets. Check that both indicators become
    active without a tap. Switch ANC off on the headset while the shade stays
    open. Cinema should remain active. Repeat with Cinema off and ANC on.
@@ -60,6 +60,25 @@ controllers before the baseline test. Pair using Android settings.
    powered-off host, a full connection list, and a call in progress: rejected or
    unconfirmed changes must show the actual state. Disconnecting the controlling
    phone may close the control session; reconnect manually to continue testing.
+
+## Firmware alerts
+
+1. Connect a supported headset and compare **Firmware → Last read** with
+   Sound Connect. A matching or newer installed version must produce no alert.
+   Disconnect the headset and run **Check for updates**. The check must leave
+   the Bluetooth connection closed and use the last reading.
+2. With a headset on older firmware, check the top banner on Android 12 and
+   Android 13 or later. Deny notification permission on the latter and verify
+   the banner still works. Enable notifications in the Firmware card and tap
+   the system alert. Check that Sona Link opens at the banner.
+3. Use **View update** to verify the model, versions, date and Sony links.
+   Check the Sound Connect handoff with the official app installed and absent.
+   No firmware installation is needed for this test.
+4. Choose **Discard**, restart the phone and check again. The card should
+   remain available without repeating the banner or notification. Check a
+   second headset separately. Verify a later version creates a fresh alert.
+5. Disable network access and repeat a manual check. Verify the app labels
+   saved data, leaves controls usable and can refresh when connectivity returns.
 
 ## Legacy and UI
 

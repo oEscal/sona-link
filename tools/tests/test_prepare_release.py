@@ -36,8 +36,8 @@ class PrepareReleaseTest(unittest.TestCase):
         aapt.chmod(0o755)
         self.dist = self.root / "dist"
         self.dist.mkdir()
-        self.phone = self.dist / "sony-device-center.apk"
-        self.watch = self.dist / "sony-device-center-wear.apk"
+        self.phone = self.dist / "sona-link.apk"
+        self.watch = self.dist / "sona-link-wear.apk"
         self.phone.write_text("package: name='io.github.oescal.sonydevicecenter' versionCode='12' versionName='1.2.3'\n")
         self.watch.write_text(self.phone.read_text() + "uses-feature: name='android.hardware.type.watch'\n")
         for report in ("SIGNING_CERTIFICATE.txt", "WEAR_SIGNING_CERTIFICATE.txt"):
@@ -83,12 +83,12 @@ class PrepareReleaseTest(unittest.TestCase):
         result = self.prepare("v1.2.3", "--package")
         self.assertEqual(0, result.returncode, result.stderr)
         entries = (self.dist / "SHA256SUMS").read_text().splitlines()
-        archive = "sony-device-center-v1.2.3-source.tar.gz"
+        archive = "sona-link-v1.2.3-source.tar.gz"
         names = {self.phone.name, self.watch.name, "SIGNING_CERTIFICATE.txt", "WEAR_SIGNING_CERTIFICATE.txt", archive}
         self.assertEqual(set(entries), {
             f"{hashlib.sha256((self.dist / name).read_bytes()).hexdigest()}  {name}" for name in names})
         with tarfile.open(self.dist / archive) as source:
-            self.assertIn("sony-device-center-v1.2.3/LICENSE", source.getnames())
+            self.assertIn("sona-link-v1.2.3/LICENSE", source.getnames())
             self.assertFalse(any("/dist/" in name for name in source.getnames()))
 
     def test_missing_wrong_device_and_wrong_version_are_rejected(self):

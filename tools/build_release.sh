@@ -8,8 +8,8 @@ if [[ "${1:-}" == --help ]]; then
 Usage: tools/build_release.sh [Gradle options]
 
 Runs tests, lint and APK builds; verifies the release signer; writes:
-  dist/sony-device-center.apk
-  dist/sony-device-center-wear.apk
+  dist/sona-link.apk
+  dist/sona-link-wear.apk
   dist/SIGNING_CERTIFICATE.txt
   dist/WEAR_SIGNING_CERTIFICATE.txt
   dist/SHA256SUMS
@@ -58,7 +58,7 @@ APKSIGNER="$SDK_PATH/build-tools/37.0.0/apksigner"
 
 # Only replace this tool's outputs, preserving other files in dist/.
 mkdir -p "$ROOT/dist"
-rm -f "$ROOT/dist/sony-device-center.apk" "$ROOT/dist/sony-device-center-wear.apk" \
+rm -f "$ROOT/dist/sona-link.apk" "$ROOT/dist/sona-link-wear.apk" \
   "$ROOT/dist/SIGNING_CERTIFICATE.txt" "$ROOT/dist/WEAR_SIGNING_CERTIFICATE.txt" "$ROOT/dist/SHA256SUMS"
 APK="$ROOT/app/build/outputs/apk/release/app-release.apk"
 WEAR_APK="$ROOT/wear/build/outputs/apk/release/wear-release.apk"
@@ -70,18 +70,18 @@ rm -f "$APK" "$APK.idsig" "$WEAR_APK" "$WEAR_APK.idsig"
 python3 "$ROOT/tools/verify_signer.py" "$RELEASE_TEMP/SIGNING_CERTIFICATE.txt"
 "$APKSIGNER" verify --verbose --print-certs "$WEAR_APK" > "$RELEASE_TEMP/WEAR_SIGNING_CERTIFICATE.txt"
 python3 "$ROOT/tools/verify_signer.py" "$RELEASE_TEMP/WEAR_SIGNING_CERTIFICATE.txt"
-cp "$APK" "$RELEASE_TEMP/sony-device-center.apk"
-cp "$WEAR_APK" "$RELEASE_TEMP/sony-device-center-wear.apk"
+cp "$APK" "$RELEASE_TEMP/sona-link.apk"
+cp "$WEAR_APK" "$RELEASE_TEMP/sona-link-wear.apk"
 python3 - "$RELEASE_TEMP" <<'PY'
 import hashlib
 from pathlib import Path
 import sys
 
 directory = Path(sys.argv[1])
-names = ("sony-device-center.apk", "sony-device-center-wear.apk")
+names = ("sona-link.apk", "sona-link-wear.apk")
 (directory / "SHA256SUMS").write_text("".join(
     f"{hashlib.sha256((directory / name).read_bytes()).hexdigest()}  {name}\n" for name in names))
 PY
-mv "$RELEASE_TEMP/sony-device-center.apk" "$RELEASE_TEMP/sony-device-center-wear.apk" \
+mv "$RELEASE_TEMP/sona-link.apk" "$RELEASE_TEMP/sona-link-wear.apk" \
   "$RELEASE_TEMP/SIGNING_CERTIFICATE.txt" "$RELEASE_TEMP/WEAR_SIGNING_CERTIFICATE.txt" "$RELEASE_TEMP/SHA256SUMS" "$ROOT/dist/"
 echo 'Phone and watch APKs verified against the same SONY_RELEASE_CERT_SHA256 in dist/.'

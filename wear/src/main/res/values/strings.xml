@@ -1,5 +1,5 @@
 <resources>
-<string name="app_name">Device Center</string>
+<string name="app_name">Sona Link</string>
 <string name="noise_widget">Noise</string><string name="noise_description">Noise cancelling and ambient controls through your phone</string>
 <string name="listening_widget">Listening mode</string><string name="listening_description">Background music and cinema controls through your phone</string>
 <string name="devices_widget">Devices</string><string name="devices_description">Connected headphones hosts and current audio source</string>

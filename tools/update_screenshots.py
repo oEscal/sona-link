@@ -12,6 +12,8 @@ SOURCES = {
     "phone-devices": "app/build/ui-previews/connected-devices-dark.png",
     "phone-quick-settings-preview": "app/build/ui-previews/phone-quick-settings-preview.png",
 }
+for name in ("firmware-banner", "firmware-details", "firmware-notification"):
+    SOURCES[name] = f"app/build/ui-previews/{name}.png"
 for name in ("widget-active-anc", "widget-active-cinema", "watch-home", "watch-noise", "watch-listening", "watch-devices",
              *(f"widget-{area}-{size}" for area in ("noise", "listening", "devices") for size in ("small", "large"))):
     SOURCES[name] = f"wear/build/ui-previews/{name}.png"

@@ -20,8 +20,8 @@ The built-in GitHub token publishes the release.
    releases and reviewers where your GitHub plan permits. Protect `v*` tags
    from unauthorized creation or changes. A tagged commit controls the code
    that runs in the signing job.
-2. Keep the existing Android release key. Configure the following environment
-   secrets and variable. If environments are unavailable, repository Actions
+2. Keep the existing Android release key and alias after the Sona Link rename.
+   Configure the following environment secrets and variable. If environments are unavailable, repository Actions
    settings support the same names. Only grant write access to trusted maintainers.
 
 | Name | Type | Value |
@@ -37,7 +37,7 @@ read the local keystore and prompt for the other values. Skip the key
 password command if it matches the store password. Never commit signing material.
 
 ```sh
-base64 < /absolute/private/path/sony-device-center.p12 | tr -d '\r\n' | gh secret set SONY_RELEASE_KEYSTORE_BASE64 --env release
+base64 < /absolute/private/path/sona-link.p12 | tr -d '\r\n' | gh secret set SONY_RELEASE_KEYSTORE_BASE64 --env release
 gh secret set SONY_RELEASE_STORE_PASSWORD --env release
 gh secret set SONY_RELEASE_KEY_ALIAS --env release
 gh secret set SONY_RELEASE_KEY_PASSWORD --env release
@@ -54,14 +54,14 @@ gh variable set SONY_RELEASE_CERT_SHA256 --env release --body 'REPLACE_WITH_CERT
    the following commands **publish automatically** once the checks pass.
 
 ```sh
-git tag -a v0.1.0 -m "Device Center 0.1.0"
+git tag -a v0.1.0 -m "Sona Link 0.1.0"
 git push origin refs/tags/v0.1.0
 ```
 
 3. Check **Actions → Release APKs**. Approve the signing environment if
    configured. The workflow verifies the tag, package name, device type,
    version and signing certificate. Under **Releases → Assets**, expect both
-   APKs, two signing reports, `sony-device-center-v0.1.0-source.tar.gz` and
+   APKs, two signing reports, `sona-link-v0.1.0-source.tar.gz` and
    `SHA256SUMS`. The archive contains the tagged source. Run
    `sha256sum --check SHA256SUMS` in a folder containing all six files.
 
@@ -112,8 +112,8 @@ yourself outside the repository, then inspect it with the command above:
 
 ```sh
 keytool -genkeypair -v -storetype PKCS12 \
-  -keystore /absolute/private/path/sony-device-center.p12 \
-  -alias sony-device-center -keyalg RSA -keysize 4096 -validity 10000
+  -keystore /absolute/private/path/sona-link.p12 \
+  -alias sona-link -keyalg RSA -keysize 4096 -validity 10000
 ```
 
 Keytool prompts for the password and certificate details. Keep this key and its
@@ -124,7 +124,7 @@ password backed up; a different key will not update existing installations.
 From the repository root:
 
 ```sh
-source /absolute/path/to/sony-release.env
+source /absolute/path/to/sona-link-release.env
 ./tools/build_release.sh
 ```
 
@@ -138,8 +138,8 @@ Successful output:
 
 | File | Purpose |
 | --- | --- |
-| `dist/sony-device-center.apk` | Signed release APK to install or distribute |
-| `dist/sony-device-center-wear.apk` | Signed watch companion APK |
+| `dist/sona-link.apk` | Signed release APK to install or distribute |
+| `dist/sona-link-wear.apk` | Signed watch companion APK |
 | `dist/SIGNING_CERTIFICATE.txt` | Verified APK signature and certificate report |
 | `dist/WEAR_SIGNING_CERTIFICATE.txt` | Verified watch signature, checked against the same certificate |
 | `dist/SHA256SUMS` | APK checksum; check with `cd dist && sha256sum -c SHA256SUMS` |

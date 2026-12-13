@@ -1,7 +1,10 @@
-# Device Center for Android
+# Sona Link
 
-**An unofficial, open-source app for Sony headphones.** This project is
-independently developed and has no affiliation with or endorsement from Sony.
+**Your headphones, your sound.**
+
+Sona Link is an **unofficial, open-source app for Sony headphones** on Android
+and Wear OS. It is independently developed and has no affiliation with or
+endorsement from Sony.
 
 Control noise cancellation, listening modes and equalizer settings locally
 on **Android 12 or later**, without an account. The optional Wear OS companion
@@ -19,15 +22,15 @@ addresses, device names and serial numbers.
 
 ## Download and install
 
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/oEscal/sony-device-center-android"><img src="docs/assets/badge_obtainium.png" alt="Get Device Center on Obtainium" height="72"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/oEscal/sony-device-center-android"><img src="docs/assets/badge_obtainium.png" alt="Get Sona Link on Obtainium" height="72"></a>
 
 Choose **both APKs from the same [GitHub release](https://github.com/oEscal/sony-device-center-android/releases)**.
 The watch app is optional and installs separately.
 
 | Device | Latest stable download | Requirements |
 | --- | --- | --- |
-| Phone | [sony-device-center.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sony-device-center.apk) | Android 12+ |
-| Watch | [sony-device-center-wear.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sony-device-center-wear.apk) | Wear OS 3+ with a paired Android phone and Google Play services. Widgets require Wear OS 7. |
+| Phone | [sona-link.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sona-link.apk) | Android 12+ |
+| Watch | [sona-link-wear.apk](https://github.com/oEscal/sony-device-center-android/releases/latest/download/sona-link-wear.apk) | Wear OS 3+ with a paired Android phone and Google Play services. Widgets require Wear OS 7. |
 
 These links work after the first stable release. For a private repository,
 sign in with an account that has access. If Obtainium cannot access the release,
@@ -37,17 +40,18 @@ download the APKs from GitHub in your browser. Before the first release you can
 ### Phone
 
 - **Obtainium** · Install [Obtainium](https://obtainium.imranr.dev/), open the button above on your phone,
-  and choose **Add app**. Set the APK filter to `^sony-device-center\.apk$` so
-  updates select the phone APK. Tap **Install** and approve the Android prompt.
-- **Manual install** · Download `sony-device-center.apk` and `SHA256SUMS` from
+  and choose **Add app**. Set the APK filter to `^sona-link\.apk$` so
+  updates select the phone APK. If you already track this app, update your
+  existing filter to match the new filename. Tap **Install** and approve the Android prompt.
+- **Manual install** · Download `sona-link.apk` and `SHA256SUMS` from
   the release. Compare the APK's SHA-256 with its entry, then open the APK.
   If prompted, allow your browser or file manager to install apps from this source.
 
-Open Device Center, allow **Nearby devices**, and select your [paired headphones](#getting-started).
+Open Sona Link, allow **Nearby devices**, and select your [paired headphones](#getting-started).
 
 ### Wear OS watch
 
-1. Download `sony-device-center-wear.apk` and `SHA256SUMS` from the same release
+1. Download `sona-link-wear.apk` and `SHA256SUMS` from the same release
    on your computer. Verify the watch APK checksum and install
    [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools).
 2. Connect your computer and watch to the same Wi-Fi network. On the watch,
@@ -63,19 +67,65 @@ Open Device Center, allow **Nearby devices**, and select your [paired headphones
 adb pair WATCH_IP:PAIRING_PORT
 adb connect WATCH_IP:DEBUGGING_PORT
 adb devices
-adb -s WATCH_SERIAL install -r sony-device-center-wear.apk
+adb -s WATCH_SERIAL install -r sona-link-wear.apk
 adb disconnect WATCH_IP:DEBUGGING_PORT
 ```
 
-4. Turn off wireless debugging and open Device Center on the watch.
+4. Turn off wireless debugging and open Sona Link on the watch.
    When Obtainium updates the phone, install the matching watch APK using
    the same steps. Both apps must use the same signing certificate.
 
+## Headphone firmware alerts
+
+After Sona Link reads a supported headset’s firmware over Bluetooth, the
+phone checks for a newer version in the background about once a day. You can
+also expand **Firmware** and tap **Check for updates**. Android may defer
+background checks until the phone has a network connection.
+
+- **Android notification** · Allow notifications when prompted on Android 13
+  or later. Tap the alert to open Sona Link. To turn alerts back on, use
+  **Firmware → Enable notifications**.
+- **In-app banner** · A newer version appears at the top even if Android
+  notifications are off. **View update** shows the last version read from the
+  headset, the listed version, the release date and a link to Sony’s notes.
+- **Discard** clears the banner and Android alert for this headset and release.
+  The Firmware card stays available. A newer release can notify you again.
+
+<a href="screenshots/firmware-notification.png"><img src="screenshots/firmware-notification.png" width="424" alt="Expanded Android notification listing firmware 3.1.5 for a WH-1000XM6 last seen on 3.0.0"></a>
+
+<table>
+<tr><th>Update available</th><th>Firmware card after Discard</th></tr>
+<tr>
+<td><a href="screenshots/firmware-banner.png"><img src="screenshots/firmware-banner.png" width="210" alt="Sona Link banner above the headphone controls with Discard and View update"></a></td>
+<td><a href="screenshots/firmware-details.png"><img src="screenshots/firmware-details.png" width="210" alt="Expanded Firmware card with version comparison, release date, Sound Connect and manual check"></a></td>
+</tr>
+</table>
+
+These [Android test renders](screenshots/README.md) use a sample WH-1000XM6
+running 3.0.0. The expanded notification uses Android’s own layout. Its
+appearance varies by phone.
+
+**Installation** · Choose **Open Sound Connect** to check eligibility and
+install through [Sony | Sound Connect](https://play.google.com/store/apps/details?id=com.sony.songpal.mdr).
+If the app is missing, its Google Play listing opens. Sona Link only
+checks release information. It never downloads or flashes firmware. Release
+dates and availability can vary by region.
+
+**Source and privacy** · The [GitHub workflow](.github/workflows/firmware.yml)
+checks [Sony Japan’s headphone update index](https://www.sony.jp/headphone/update/)
+daily at 05:17 UTC and publishes a small version list on the `firmware` branch.
+It also runs manually under **Actions → Firmware catalogue**. If the list is
+private, missing, invalid or more than three days old, the phone checks
+[Sony’s index](https://www.sony.jp/headphone/update/xml/update.xml) directly.
+Every phone requests the same files over HTTPS. The headset address, name,
+installed version and dismissal history stay on the phone. Headphone controls
+continue to work offline.
+
 ## How big is the app?
 
-The signed **Device Center 0.1.0 phone APK** measured **2.78 MiB**
-(2,914,899 bytes) in a local release build. The optional watch APK measured
-3.06 MiB and installs separately.
+In a local Sona Link 0.1.0 release build signed with a test key, the
+**phone APK measured 2.82 MiB**. The optional watch APK measured 3.07 MiB
+and installs separately.
 
 For comparison, [Sony | Sound Connect 13.3.1 on APKMirror](https://www.apkmirror.com/apk/sony-corporation/sony-headphones-connect/sony-sound-connect-13-3-1-release/sony-sound-connect-13-3-1-android-apk-download/)
 lists a 99.94 MiB base APK and a 111.92 MiB bundle including device-specific
@@ -147,7 +197,7 @@ the headphone's actual state rather than treating an ACK as success.
 ## Getting started
 
 1. Pair the headphones using Android's Bluetooth settings.
-2. [Install the phone app](#phone), open Device Center and allow **Nearby devices**.
+2. [Install the phone app](#phone), open Sona Link and allow **Nearby devices**.
 3. Choose the paired headphones. Renamed headphones can be selected from the full
    paired-device list when Android has cached their Sony service UUID.
 4. Tap a card heading to expand or collapse its controls. Noise control opens
@@ -268,8 +318,8 @@ and builds both applications and their instrumentation test APKs. Debug APKs are
 `app/build/outputs/apk/debug/app-debug.apk` and
 `wear/build/outputs/apk/debug/wear-debug.apk`. For final signed APKs, configure
 your signing environment and run `./tools/build_release.sh`. It verifies
-both certificates and writes `dist/sony-device-center.apk` and
-`dist/sony-device-center-wear.apk` with signing reports and checksums. See
+both certificates and writes `dist/sona-link.apk` and
+`dist/sona-link-wear.apk` with signing reports and checksums. See
 [release build instructions](docs/RELEASING.md) and
 [the signing environment example](tools/release.env.example).
 

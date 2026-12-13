@@ -139,7 +139,7 @@ if not os.environ.get("TEST_SKIP_WEAR_APK"):
         result = self.run_release()
         self.assertNotEqual(0, result.returncode)
         self.assertIn("sony_phone_v1", result.stderr)
-        self.assertFalse((self.root / "dist/sony-device-center.apk").exists())
+        self.assertFalse((self.root / "dist/sona-link.apk").exists())
 
     def test_success_exports_verified_apk_report_and_checksum(self):
         import hashlib
@@ -148,13 +148,13 @@ if not os.environ.get("TEST_SKIP_WEAR_APK"):
         result = self.run_release("--offline")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         directory = self.root / "dist"
-        self.assertEqual(b"mock signed APK", (directory / "sony-device-center.apk").read_bytes())
+        self.assertEqual(b"mock signed APK", (directory / "sona-link.apk").read_bytes())
         self.assertIn(DIGEST, (directory / "SIGNING_CERTIFICATE.txt").read_text())
         self.assertIn(DIGEST, (directory / "WEAR_SIGNING_CERTIFICATE.txt").read_text())
-        self.assertEqual(b"mock signed watch APK", (directory / "sony-device-center-wear.apk").read_bytes())
+        self.assertEqual(b"mock signed watch APK", (directory / "sona-link-wear.apk").read_bytes())
         self.assertEqual(
-            hashlib.sha256(b"mock signed APK").hexdigest() + "  sony-device-center.apk\n" +
-            hashlib.sha256(b"mock signed watch APK").hexdigest() + "  sony-device-center-wear.apk\n",
+            hashlib.sha256(b"mock signed APK").hexdigest() + "  sona-link.apk\n" +
+            hashlib.sha256(b"mock signed watch APK").hexdigest() + "  sona-link-wear.apk\n",
             (directory / "SHA256SUMS").read_text(),
         )
         tasks = (self.root / "tasks.txt").read_text()
@@ -183,7 +183,7 @@ if not os.environ.get("TEST_SKIP_WEAR_APK"):
             with self.subTest(failure=failure):
                 directory = self.root / "dist"
                 directory.mkdir(exist_ok=True)
-                for name in ("sony-device-center.apk", "sony-device-center-wear.apk", "SIGNING_CERTIFICATE.txt",
+                for name in ("sona-link.apk", "sona-link-wear.apk", "SIGNING_CERTIFICATE.txt",
                              "WEAR_SIGNING_CERTIFICATE.txt", "SHA256SUMS", "keep.txt"):
                     (directory / name).write_text("old output")
                 previous = self.environment.get(failure)
@@ -223,13 +223,13 @@ if not os.environ.get("TEST_SKIP_WEAR_APK"):
         result = self.run_release()
         self.assertNotEqual(0, result.returncode)
         self.assertIn("did not produce", result.stderr)
-        self.assertFalse((self.root / "dist/sony-device-center.apk").exists())
+        self.assertFalse((self.root / "dist/sona-link.apk").exists())
 
     def test_help_requires_no_credentials(self):
         self.environment = {key: value for key, value in self.environment.items() if not key.startswith("SONY_RELEASE_")}
         result = self.run_release("--help")
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("dist/sony-device-center.apk", result.stdout)
+        self.assertIn("dist/sona-link.apk", result.stdout)
 
 
 if __name__ == "__main__":

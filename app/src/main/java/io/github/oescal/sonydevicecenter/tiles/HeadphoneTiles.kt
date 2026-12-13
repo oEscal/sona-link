@@ -80,7 +80,7 @@ abstract class HeadphoneTile(private val toggle: HeadphoneToggle) : TileService(
                 else try {
                     startForegroundService(Intent(this@HeadphoneTile, TileActionService::class.java).putExtra("toggle", toggle.name))
                 } catch (_: RuntimeException) {
-                    Toast.makeText(this@HeadphoneTile, "Open Device Center to connect and try again.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@HeadphoneTile, getString(R.string.tile_open_app, getString(R.string.app_name)), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -114,7 +114,7 @@ class TileActionService : Service() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).build()
         try { startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) }
         catch (_: RuntimeException) {
-            Toast.makeText(this, "Allow Nearby devices in Device Center, then try again.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.tile_permission, getString(R.string.app_name)), Toast.LENGTH_LONG).show()
             running = false; stopSelf(); return START_NOT_STICKY
         }
         scope.launch {

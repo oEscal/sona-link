@@ -7,7 +7,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-APKS = ("sony-device-center.apk", "sony-device-center-wear.apk")
+APKS = ("sona-link.apk", "sona-link-wear.apk")
 REPORTS = ("SIGNING_CERTIFICATE.txt", "WEAR_SIGNING_CERTIFICATE.txt")
 SUFFIX = r"(?:-(?:alpha|beta|rc)\.[1-9][0-9]*)?"
 PACKAGE = "io.github.oescal.sonydevicecenter"
@@ -67,8 +67,8 @@ def package(tag, sha, version, code):
     for name in APKS:
         badging = subprocess.check_output([aapt, "dump", "badging", dist / name], text=True)
         check_apk(badging, version, code, name == APKS[1])
-    archive = f"sony-device-center-{tag}-source.tar.gz"
-    git("archive", "--format=tar.gz", f"--prefix=sony-device-center-{tag}/",
+    archive = f"sona-link-{tag}-source.tar.gz"
+    git("archive", "--format=tar.gz", f"--prefix=sona-link-{tag}/",
         f"--output={dist / archive}", sha)
     (dist / "SHA256SUMS").write_text("".join(
         f"{hashlib.sha256((dist / name).read_bytes()).hexdigest()}  {name}\n"

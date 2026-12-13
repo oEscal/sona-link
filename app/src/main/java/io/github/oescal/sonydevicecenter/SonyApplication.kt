@@ -17,6 +17,7 @@ class SonyApplication : Application() {
     val controlTiming = ControlTiming { stage, elapsedNanos ->
         Log.d("SonyControlTiming", "${stage.name} ${elapsedNanos / 1_000_000}ms")
     }
+    val firmware by lazy { io.github.oescal.sonydevicecenter.firmware.FirmwareUpdates(this) }
     val controller by lazy { HeadphoneController(AndroidBluetooth(this), PreferencesStore(this), applicationScope, controlTiming) }
     val wearBridge by lazy { io.github.oescal.sonydevicecenter.wear.PhoneWearBridge(this, controller,
         scope = applicationScope, timing = controlTiming) }
@@ -34,6 +35,7 @@ class SonyApplication : Application() {
         }, ContextCompat.RECEIVER_EXPORTED)
         applicationScope.launch {
             controller.load()
+            applicationScope.launch { firmware.observe(controller.state, applicationScope) }
             controller.state.collect { runCatching { wearBridge.publish(it) } }
         }
     }
